@@ -12,17 +12,42 @@
             background: #f5f7fa;
         }
         .container {
-            max-width: 800px;
+            max-width: 980px;
             margin: 0 auto;
             background: #ffffff;
             border-radius: 12px;
             box-shadow: 0 10px 30px rgba(15, 35, 52, 0.08);
             padding: 24px 28px 32px;
         }
+        .topbar {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
         h1 {
-            margin: 0 0 16px;
+            margin: 0 0 6px;
             font-size: 22px;
             color: #1f2933;
+        }
+        .who {
+            font-size: 13px;
+            color: #64748b;
+        }
+        .menu {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        .menu button {
+            background: #0f172a;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.20);
+        }
+        .menu button.active {
+            background: #2563eb;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
         }
         .toolbar {
             display: flex;
@@ -88,7 +113,19 @@
 </head>
 <body>
 <div id="app" class="container">
-    <h1>学生管理 · 列表</h1>
+    <div class="topbar">
+        <div>
+            <h1>学生管理系统</h1>
+            <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ currentUser.style === '2' ? '管理员' : '普通用户' }}）</div>
+        </div>
+        <div class="menu">
+            <button :class="{active: activeMenu==='students'}" @click="activeMenu='students'; loadStudents()">学生列表</button>
+            <button :class="{active: activeMenu==='resume'}" @click="activeMenu='resume'; loadResumePage()">简历管理</button>
+            <button :class="{active: activeMenu==='profile'}" @click="activeMenu='profile'; loadProfile()">个人信息</button>
+            <button v-if="currentUser.style === '2'" :class="{active: activeMenu==='register'}" @click="activeMenu='register'; loadUsers()">用户注册</button>
+            <button @click="logout">退出登录</button>
+        </div>
+    </div>
     <div class="toolbar">
         <div class="status">
             状态：
@@ -96,32 +133,269 @@
             <span v-else-if="loading">加载中...</span>
             <span v-else class="ok">就绪</span>
         </div>
-        <div style="display:flex; gap:10px; align-items:center;">
-            <button @click="load" :disabled="loading">
+        <button v-if="activeMenu==='students'" @click="loadStudents" :disabled="loading">
             <span v-if="loading">重新加载中...</span>
             <span v-else>重新加载</span>
-            </button>
-            <button @click="logout" :disabled="loading" style="background:#0f172a; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);">
-                退出登录
-            </button>
-        </div>
+        </button>
+        <button v-if="activeMenu==='resume'" @click="loadResumePage" :disabled="loading">
+            <span v-if="loading">刷新中...</span>
+            <span v-else>刷新</span>
+        </button>
     </div>
-    <table v-if="students.length">
+
+    <!-- 学生列表（管理员）或 企业列表（学生用户） -->
+    <div v-if="activeMenu==='students'">
+        <table v-if="(currentUser.style === '2' && students.length) || (currentUser.style !== '2' && units.length)">
         <thead>
         <tr>
             <th style="width: 80px;">ID</th>
-            <th>姓名</th>
+            <th v-if="currentUser.style === '2'">姓名</th>
+            <th v-else>单位名称</th>
+            <th v-if="currentUser.style !== '2'" style="width: 160px;">所在城市</th>
+            <th v-if="currentUser.style !== '2'" style="width: 140px;">联系人</th>
+            <th v-if="currentUser.style !== '2'" style="width: 140px;">联系电话</th>
         </tr>
         </thead>
         <tbody>
-        <tr v-for="s in students" :key="s.id">
+        <tr v-if="currentUser.style === '2'" v-for="s in students" :key="s.id">
             <td>{{ s.id }}</td>
             <td>{{ s.name }}</td>
         </tr>
+        <tr v-else v-for="u in units" :key="u.unitId">
+            <td>{{ u.unitId }}</td>
+            <td>
+                <a href="javascript:void(0)" @click="loadUnitDetail(u)" style="color:#2563eb; text-decoration:underline;">
+                    {{ u.unitName }}
+                </a>
+            </td>
+            <td>{{ u.city || (u.province || '-') }}</td>
+            <td>{{ u.contactPerson || '-' }}</td>
+            <td>{{ u.phone || '-' }}</td>
+        </tr>
         </tbody>
-    </table>
-    <div v-else class="empty">
-        目前还没有学生数据。
+        </table>
+        <div v-else class="empty">
+            {{ currentUser.style === '2' ? '目前还没有学生数据。' : '目前还没有企业数据。' }}
+        </div>
+
+        <!-- 企业详情（仅学生用户） -->
+        <div v-if="currentUser.style !== '2' && selectedUnit" style="margin-top:16px; border:1px solid #e5e9f0; border-radius:12px; padding:14px; font-size:13px; color:#334155;">
+            <div style="font-weight:600; color:#111827; margin-bottom:8px;">企业详情：{{ selectedUnit.unitName }}</div>
+            <div>单位类型：<b>{{ selectedUnit.unitType || '-' }}</b></div>
+            <div>所在省份：<b>{{ selectedUnit.province || '-' }}</b></div>
+            <div>所在城市：<b>{{ selectedUnit.city || '-' }}</b></div>
+            <div>联系人：<b>{{ selectedUnit.contactPerson || '-' }}</b></div>
+            <div>联系电话：<b>{{ selectedUnit.phone || '-' }}</b></div>
+            <div>邮箱：<b>{{ selectedUnit.email || '-' }}</b></div>
+            <div>地址：<b>{{ selectedUnit.address || '-' }}</b></div>
+            <div>官网：<b>{{ selectedUnit.website || '-' }}</b></div>
+            <div style="margin-top:6px;">简介：<b>{{ selectedUnit.description || '暂无简介' }}</b></div>
+
+            <!-- 留言区域 -->
+            <div style="margin-top:14px; border-top:1px solid #e5e9f0; padding-top:10px;">
+                <div style="font-weight:600; color:#111827; margin-bottom:8px;">与该企业留言交流</div>
+                <div style="margin-bottom:8px;">
+                    <textarea v-model="newMessage"
+                              rows="3"
+                              placeholder="给企业留言，最多200字"
+                              style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:10px; border:1px solid #e5e9f0; font-size:13px; resize:vertical;"></textarea>
+                    <div style="text-align:right; margin-top:6px;">
+                        <button @click="sendMessage" :disabled="loading || !newMessage.trim()" style="justify-content:center;">
+                            {{ loading ? '发送中...' : '发送留言' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div style="font-size:13px; color:#4b5563; margin-bottom:4px;">历史留言：</div>
+                <div v-if="messages.length" style="max-height:220px; overflow:auto; border:1px solid #e5e9f0; border-radius:10px; padding:8px 10px;">
+                    <div v-for="m in messages" :key="m.messageId" style="margin-bottom:6px;">
+                        <div>
+                            <b>{{ m.fromRole === 1 ? '我' : '企业' }}：</b>{{ m.content }}
+                        </div>
+                        <div style="font-size:11px; color:#9ca3af;">{{ m.createdAt }}</div>
+                    </div>
+                </div>
+                <div v-else class="empty" style="padding:8px 0;">暂无留言，快来和企业交流吧。</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 简历管理 -->
+    <div v-if="activeMenu==='resume'">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px;">
+            <div style="border:1px solid #e5e9f0; border-radius: 12px; padding: 14px;">
+                <div style="font-weight:600; color:#111827; margin-bottom:10px;">我的信息（StuInfo）</div>
+                <div v-if="stuInfo" style="display:grid; gap:8px; font-size:13px; color:#334155;">
+                    <div>姓名：<b>{{ stuInfo.name || '-' }}</b></div>
+                    <div>学号：<b>{{ stuInfo.no || '-' }}</b></div>
+                    <div>班级：<b>{{ stuInfo.className || '-' }}</b></div>
+                    <div>年级：<b>{{ stuInfo.grade || '-' }}</b></div>
+                    <div>学院：<b>{{ stuInfo.col || '-' }}</b></div>
+                    <div>教师：<b>{{ stuInfo.teacher || '-' }}</b></div>
+                </div>
+                <div v-else class="empty" style="padding:12px 0;">暂无 StuInfo（你可以先去注册或补全学生信息）。</div>
+
+                <div style="height:12px;"></div>
+                <div style="font-weight:600; color:#111827; margin-bottom:10px;">上传简历</div>
+                <div style="display:grid; gap:10px;">
+                    <input type="file" @change="onResumeFileChange" />
+                    <button @click="uploadResume" :disabled="loading || !resumeFile" style="justify-content:center;">
+                        {{ loading ? '上传中...' : '上传' }}
+                    </button>
+                    <div v-if="resumeOk" style="font-size:13px; color:#16a34a;">{{ resumeOk }}</div>
+                </div>
+            </div>
+
+            <div style="border:1px solid #e5e9f0; border-radius: 12px; padding: 14px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                    <div style="font-weight:600; color:#111827;">我的简历文件</div>
+                    <button @click="loadResumes" :disabled="loading">刷新</button>
+                </div>
+                <table v-if="resumes.length" style="margin-top:10px;">
+                    <thead>
+                    <tr>
+                        <th style="width:90px;">ID</th>
+                        <th>文件名</th>
+                        <th style="width:180px;">类型</th>
+                        <th style="width:120px;">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr v-for="f in resumes" :key="f.fileId">
+                        <td>{{ f.fileId }}</td>
+                        <td>{{ f.fileName }}</td>
+                        <td>{{ f.fileKind || '-' }}</td>
+                        <td>
+                            <button @click="downloadResume(f)" :disabled="loading">下载</button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+                <div v-else class="empty">暂无已上传文件。</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 用户注册（仅管理员菜单显示） -->
+    <div v-if="activeMenu==='register'">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px;">
+            <div style="border:1px solid #e5e9f0; border-radius: 12px; padding: 14px;">
+                <div style="font-weight:600; color:#111827; margin-bottom:10px;">创建新用户</div>
+                <div style="display:grid; gap:10px;">
+                    <div>
+                        <div style="font-size:13px; color:#4b5563; margin-bottom:6px;">用户名（<=11）</div>
+                        <input v-model.trim="registerForm.name" placeholder="例如：zhangsan" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;" />
+                    </div>
+                    <div>
+                        <div style="font-size:13px; color:#4b5563; margin-bottom:6px;">密码（6~32）</div>
+                        <input v-model="registerForm.password" type="password" placeholder="请输入密码" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;" />
+                    </div>
+                    <div>
+                        <div style="font-size:13px; color:#4b5563; margin-bottom:6px;">邮箱（可选）</div>
+                        <input v-model.trim="registerForm.mail" placeholder="name@example.com" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;" />
+                    </div>
+                    <div>
+                        <div style="font-size:13px; color:#4b5563; margin-bottom:6px;">用户类型</div>
+                        <select v-model.number="registerForm.style" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;">
+                            <option :value="1">普通用户</option>
+                            <option :value="2">管理员</option>
+                        </select>
+                    </div>
+                    <button @click="createUser" :disabled="loading || !registerForm.name || !registerForm.password" style="justify-content:center;">
+                        {{ loading ? '提交中...' : '创建用户' }}
+                    </button>
+                    <div v-if="registerOk" style="font-size:13px; color:#16a34a;">创建成功：{{ registerOk }}</div>
+                </div>
+            </div>
+
+            <div style="border:1px solid #e5e9f0; border-radius: 12px; padding: 14px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                    <div style="font-weight:600; color:#111827;">用户列表</div>
+                    <button @click="loadUsers" :disabled="loading">
+                        刷新
+                    </button>
+                </div>
+                <table v-if="users.length" style="margin-top:10px;">
+                    <thead>
+                    <tr>
+                        <th style="width:90px;">ID</th>
+                        <th>用户名</th>
+                        <th style="width:160px;">邮箱</th>
+                        <th style="width:110px;">类型</th>
+                        <th style="width:90px;">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr v-for="u in users" :key="u.personId">
+                        <td>{{ u.personId }}</td>
+                        <td>{{ u.name }}</td>
+                        <td>{{ u.mail || '-' }}</td>
+                        <td>{{ u.style === 2 ? '管理员' : '普通用户' }}</td>
+                        <td>
+                            <button @click="deleteUser(u)" :disabled="loading" style="background:#dc2626; box-shadow:none;">
+                                删除
+                            </button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+                <div v-else class="empty">暂无用户数据。</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 个人信息 -->
+    <div v-if="activeMenu==='profile'">
+        <div style="display:grid; grid-template-columns: 1.1fr 0.9fr; gap: 14px; margin-top: 10px;">
+            <div style="border:1px solid #e5e9f0; border-radius: 12px; padding: 14px;">
+                <div style="font-weight:600; color:#111827; margin-bottom:10px;">账号信息（Person）</div>
+                <div v-if="profile" style="display:grid; gap:8px; font-size:13px; color:#334155;">
+                    <div>用户ID：<b>{{ profile.personId }}</b></div>
+                    <div>用户名：<b>{{ profile.username }}</b></div>
+                    <div>邮箱：<b>{{ profile.mail || '-' }}</b></div>
+                    <div>用户类型：<b>{{ profile.style === 2 ? '管理员' : '普通/企业用户' }}</b></div>
+                    <div>简历文件数：<b>{{ profile.resumeCount }}</b></div>
+                    <div>相关留言数：<b>{{ profile.messageCount }}</b></div>
+                </div>
+                <div v-else class="empty" style="padding:12px 0;">正在加载个人信息...</div>
+
+                <div v-if="profile" style="margin-top:14px; border-top:1px solid #e5e9f0; padding-top:10px;">
+                    <button @click="deleteMyAccount" :disabled="loading" style="background:#dc2626; box-shadow:none;">
+                        注销当前账号
+                    </button>
+                </div>
+
+                <div v-if="profile && profile.stuInfo" style="margin-top:14px; border-top:1px solid #e5e9f0; padding-top:10px;">
+                    <div style="font-weight:600; color:#111827; margin-bottom:8px;">学生信息（StuInfo）</div>
+                    <div style="display:grid; gap:6px; font-size:13px; color:#334155;">
+                        <div>姓名：<b>{{ profile.stuInfo.name || '-' }}</b></div>
+                        <div>学号：<b>{{ profile.stuInfo.no || '-' }}</b></div>
+                        <div>班级：<b>{{ profile.stuInfo.className || '-' }}</b></div>
+                        <div>年级：<b>{{ profile.stuInfo.grade || '-' }}</b></div>
+                        <div>学院：<b>{{ profile.stuInfo.col || '-' }}</b></div>
+                        <div>教师：<b>{{ profile.stuInfo.teacher || '-' }}</b></div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="border:1px solid #e5e9f0; border-radius: 12px; padding: 14px;">
+                <div style="font-weight:600; color:#111827; margin-bottom:10px;">单位信息（Unit，若为企业用户）</div>
+                <div v-if="profile && profile.unit" style="display:grid; gap:6px; font-size:13px; color:#334155;">
+                    <div>单位ID：<b>{{ profile.unit.unitId }}</b></div>
+                    <div>单位名称：<b>{{ profile.unit.unitName }}</b></div>
+                    <div>单位类型：<b>{{ profile.unit.unitType || '-' }}</b></div>
+                    <div>所在省份：<b>{{ profile.unit.province || '-' }}</b></div>
+                    <div>所在城市：<b>{{ profile.unit.city || '-' }}</b></div>
+                    <div>联系人：<b>{{ profile.unit.contactPerson || '-' }}</b></div>
+                    <div>联系电话：<b>{{ profile.unit.phone || '-' }}</b></div>
+                    <div>邮箱：<b>{{ profile.unit.email || '-' }}</b></div>
+                    <div>地址：<b>{{ profile.unit.address || '-' }}</b></div>
+                    <div>官网：<b>{{ profile.unit.website || '-' }}</b></div>
+                    <div>简介：<b>{{ profile.unit.description || '暂无简介' }}</b></div>
+                </div>
+                <div v-else class="empty" style="padding:12px 0;">当前账号未关联单位信息。</div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -133,29 +407,194 @@
         data() {
             return {
                 students: [],
+                users: [],
+                units: [],
+                selectedUnit: null,
+                messages: [],
+                newMessage: '',
+                resumes: [],
+                stuInfo: null,
+                resumeFile: null,
                 loading: false,
-                error: ''
+                error: '',
+                activeMenu: 'students',
+                currentUser: {
+                    name: '',
+                    style: ''
+                },
+                registerForm: {
+                    name: '',
+                    password: '',
+                    mail: '',
+                    style: 1
+                },
+                registerOk: '',
+                resumeOk: '',
+                profile: null
             };
         },
         mounted() {
-            this.load();
+            this.currentUser.name = localStorage.getItem('name') || '';
+            this.currentUser.style = localStorage.getItem('style') || '';
+            this.loadStudents();
         },
         methods: {
-            async load() {
+            authHeader() {
+                const token = localStorage.getItem('token');
+                if (!token) return null;
+                return { 'Authorization': 'Bearer ' + token };
+            },
+            ensureAuthed() {
+                const token = localStorage.getItem('token');
+                if (!token) {
+                    window.location.href = '/login.html';
+                    return false;
+                }
+                return true;
+            },
+            async loadResumePage() {
+                await this.loadStuInfoMe();
+                await this.loadResumes();
+            },
+            async loadProfile() {
+                if (!this.ensureAuthed()) return;
                 this.loading = true;
                 this.error = '';
                 try {
-                    const token = localStorage.getItem('token');
-                    if (!token) {
+                    const resp = await fetch('/api/v1/profile/me', { headers: this.authHeader() });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
                         window.location.href = '/login.html';
                         return;
                     }
-
-                    const resp = await fetch('/api/v1/students', {
-                        headers: {
-                            'Authorization': 'Bearer ' + token
-                        }
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    this.profile = await resp.json();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                    this.profile = null;
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async loadStuInfoMe() {
+                if (!this.ensureAuthed()) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/stuinfo/me', { headers: this.authHeader() });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (resp.status === 404) {
+                        this.stuInfo = null;
+                        return;
+                    }
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    this.stuInfo = await resp.json();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                    this.stuInfo = null;
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async loadResumes() {
+                if (!this.ensureAuthed()) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/resume', { headers: this.authHeader() });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    this.resumes = await resp.json();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                    this.resumes = [];
+                } finally {
+                    this.loading = false;
+                }
+            },
+            onResumeFileChange(e) {
+                const file = e && e.target && e.target.files && e.target.files[0] ? e.target.files[0] : null;
+                this.resumeFile = file;
+            },
+            async uploadResume() {
+                if (!this.ensureAuthed()) return;
+                if (!this.resumeFile) return;
+                this.loading = true;
+                this.error = '';
+                this.resumeOk = '';
+                try {
+                    const fd = new FormData();
+                    fd.append('file', this.resumeFile);
+                    fd.append('kind', 'resume');
+                    const resp = await fetch('/api/v1/resume', {
+                        method: 'POST',
+                        headers: this.authHeader(),
+                        body: fd
                     });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok) {
+                        const text = await resp.text().catch(() => '');
+                        throw new Error('上传失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+                    }
+                    const data = await resp.json();
+                    this.resumeOk = '上传成功：' + data.fileName + '（ID=' + data.fileId + '）';
+                    this.resumeFile = null;
+                    await this.loadResumes();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async downloadResume(f) {
+                if (!this.ensureAuthed()) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/resume/' + f.fileId + '/download', {
+                        headers: this.authHeader()
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    const blob = await resp.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = f.fileName || ('resume_' + f.fileId);
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(url);
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async loadStudents() {
+                if (!this.ensureAuthed()) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const isAdmin = this.currentUser.style === '2';
+                    const url = isAdmin ? '/api/v1/students' : '/api/v1/units';
+                    const resp = await fetch(url, { headers: this.authHeader() });
                     if (resp.status === 401) {
                         localStorage.removeItem('token');
                         window.location.href = '/login.html';
@@ -164,10 +603,215 @@
                     if (!resp.ok) {
                         throw new Error('HTTP ' + resp.status);
                     }
-                    this.students = await resp.json();
+                    const data = await resp.json();
+                    if (isAdmin) {
+                        this.students = data;
+                    } else {
+                        this.units = data;
+                        this.selectedUnit = null;
+                    }
                 } catch (e) {
                     this.error = e.message || '未知错误';
                     this.students = [];
+                    this.units = [];
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async loadUnitDetail(u) {
+                if (!this.ensureAuthed()) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/units/' + u.unitId, {
+                        headers: this.authHeader()
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    this.selectedUnit = await resp.json();
+                    await this.loadMessages();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async loadMessages() {
+                if (!this.ensureAuthed() || !this.selectedUnit) return;
+                try {
+                    const resp = await fetch(`/api/v1/units/${this.selectedUnit.unitId}/messages`, {
+                        headers: this.authHeader()
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                    this.messages = await resp.json();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                    this.messages = [];
+                }
+            },
+            async sendMessage() {
+                if (!this.ensureAuthed() || !this.selectedUnit || !this.newMessage.trim()) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch(`/api/v1/units/${this.selectedUnit.unitId}/messages`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...this.authHeader()
+                        },
+                        body: JSON.stringify({ content: this.newMessage.trim() })
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok) {
+                        const text = await resp.text().catch(() => '');
+                        throw new Error('发送失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+                    }
+                    this.newMessage = '';
+                    await this.loadMessages();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async loadUsers() {
+                if (!this.ensureAuthed()) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/admin/users', {
+                        headers: this.authHeader()
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (resp.status === 403) {
+                        throw new Error('无权限（仅管理员可用）');
+                    }
+                    if (!resp.ok) {
+                        throw new Error('HTTP ' + resp.status);
+                    }
+                    this.users = await resp.json();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                    this.users = [];
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async createUser() {
+                if (!this.ensureAuthed()) return;
+                this.loading = true;
+                this.error = '';
+                this.registerOk = '';
+                try {
+                    const resp = await fetch('/api/v1/admin/users', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            ...this.authHeader()
+                        },
+                        body: JSON.stringify({
+                            name: this.registerForm.name,
+                            password: this.registerForm.password,
+                            mail: this.registerForm.mail || null,
+                            style: this.registerForm.style
+                        })
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (resp.status === 403) {
+                        throw new Error('无权限（仅管理员可用）');
+                    }
+                    if (resp.status === 409) {
+                        throw new Error('用户名已存在');
+                    }
+                    if (!resp.ok) {
+                        const text = await resp.text().catch(() => '');
+                        throw new Error('创建失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+                    }
+                    const created = await resp.json();
+                    this.registerOk = created.name + '（ID=' + created.personId + '）';
+                    this.registerForm.password = '';
+                    await this.loadUsers();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async deleteUser(u) {
+                if (!this.ensureAuthed()) return;
+                if (!confirm(`确认删除用户 ${u.name}（ID=${u.personId}）吗？此操作不可恢复。`)) {
+                    return;
+                }
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/admin/users/' + u.personId, {
+                        method: 'DELETE',
+                        headers: this.authHeader()
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok && resp.status !== 204) {
+                        const text = await resp.text().catch(() => '');
+                        throw new Error('删除失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+                    }
+                    await this.loadUsers();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async deleteMyAccount() {
+                if (!this.ensureAuthed()) return;
+                if (!confirm('确认注销当前账号吗？此操作会删除你的所有个人信息、简历与留言，且不可恢复。')) {
+                    return;
+                }
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/profile/me', {
+                        method: 'DELETE',
+                        headers: this.authHeader()
+                    });
+                    if (!resp.ok && resp.status !== 204) {
+                        const text = await resp.text().catch(() => '');
+                        throw new Error('注销失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+                    }
+                    // 清除本地登录信息并回到登录页
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('tokenType');
+                    localStorage.removeItem('personId');
+                    localStorage.removeItem('name');
+                    localStorage.removeItem('style');
+                    window.location.href = '/login.html';
+                } catch (e) {
+                    this.error = e.message || '未知错误';
                 } finally {
                     this.loading = false;
                 }

@@ -16,7 +16,7 @@
         }
         .card {
             width: 100%;
-            max-width: 420px;
+            max-width: 520px;
             background: #fff;
             border-radius: 14px;
             box-shadow: 0 14px 40px rgba(15, 35, 52, 0.10);
@@ -69,6 +69,36 @@
             cursor: default;
             box-shadow: none;
         }
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin: 12px 0 14px;
+        }
+        .tabs button {
+            width: auto;
+            margin-top: 0;
+            padding: 8px 14px;
+            background: #0f172a;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.20);
+        }
+        .tabs button.active {
+            background: #2563eb;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+        }
+        select {
+            width: 100%;
+            box-sizing: border-box;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            padding: 10px 12px;
+            font-size: 14px;
+            outline: none;
+            background: white;
+        }
+        select:focus {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+        }
         .err {
             margin-top: 12px;
             font-size: 13px;
@@ -91,10 +121,20 @@
 </head>
 <body>
 <div id="app" class="card">
-    <h1>系统登录</h1>
-    <p class="sub">使用 <code>Person.Name</code> 作为用户名、<code>Person.Password</code> 作为密码（推荐存 BCrypt）。</p>
+    <h1>{{ mode === 'login' ? '系统登录' : '用户注册' }}</h1>
+    <p class="sub" v-if="mode === 'login'">使用 <code>Person.Name</code> 作为用户名、<code>Person.Password</code> 作为密码。</p>
+    <p class="sub" v-else>
+        请选择注册类型：学生注册会写入 <code>Person</code> + <code>StuInfo</code>；企业注册会写入 <code>Person</code> + <code>Unit</code>。
+    </p>
 
-    <form @submit.prevent="login">
+    <div class="tabs">
+        <button class="active" v-if="mode==='login'">登录</button>
+        <button v-else @click="switchMode('login')">登录</button>
+        <button class="active" v-if="mode==='register'">注册</button>
+        <button v-else @click="switchMode('register')">注册</button>
+    </div>
+
+    <form v-if="mode==='login'" @submit.prevent="login">
         <label>用户名</label>
         <input v-model.trim="username" autocomplete="username" placeholder="请输入用户名" />
 
@@ -106,8 +146,89 @@
         </button>
     </form>
 
+    <form v-else @submit.prevent="register">
+        <label>注册类型</label>
+        <select v-model="regType">
+            <option value="student">学生用户</option>
+            <option value="company">企业用户</option>
+        </select>
+
+        <label>账号用户名（Person.Name）</label>
+        <input v-model.trim="reg.username" autocomplete="username" placeholder="用于登录，<=11字符" />
+
+        <label>账号密码（会自动 BCrypt）</label>
+        <input v-model="reg.password" type="password" autocomplete="new-password" placeholder="6~32字符" />
+
+        <label>邮箱（可选）</label>
+        <input v-model.trim="reg.mail" autocomplete="email" placeholder="name@example.com" />
+
+        <!-- 学生注册 -->
+        <div v-if="regType==='student'">
+            <label>姓名（StuInfo.Name）</label>
+            <input v-model.trim="reg.name" placeholder="请输入姓名" />
+
+            <label>性别（StuInfo.Sex，可选）</label>
+            <input v-model.trim="reg.sex" placeholder="例如：男 / 女" />
+
+            <label>学号（StuInfo.No）</label>
+            <input v-model.trim="reg.no" placeholder="请输入学号" />
+
+            <label>班级（StuInfo.Class，可选）</label>
+            <input v-model.trim="reg.className" placeholder="例如：软件1班" />
+
+            <label>年级（StuInfo.Grade，可选）</label>
+            <input v-model.trim="reg.grade" placeholder="例如：2023" />
+
+            <label>学院（StuInfo.Col，可选）</label>
+            <input v-model.trim="reg.col" placeholder="例如：计算机学院" />
+
+            <label>教师（StuInfo.Teacher，可选）</label>
+            <input v-model.trim="reg.teacher" placeholder="例如：李老师" />
+        </div>
+
+        <!-- 企业注册 -->
+        <div v-else>
+            <label>单位名称（Unit.UnitName）</label>
+            <input v-model.trim="company.unitName" placeholder="请输入单位名称" />
+
+            <label>单位类型（可选）</label>
+            <input v-model.trim="company.unitType" placeholder="例如：企业 / 事业单位" />
+
+            <label>联系人（可选）</label>
+            <input v-model.trim="company.contactPerson" placeholder="例如：张经理" />
+
+            <label>联系电话（可选）</label>
+            <input v-model.trim="company.phone" placeholder="例如：13800000000" />
+
+            <label>地址（可选）</label>
+            <input v-model.trim="company.address" placeholder="请输入地址" />
+
+            <label>城市（可选）</label>
+            <input v-model.trim="company.city" placeholder="例如：上海" />
+
+            <label>省份（可选）</label>
+            <input v-model.trim="company.province" placeholder="例如：上海" />
+
+            <label>官网（可选）</label>
+            <input v-model.trim="company.website" placeholder="https://example.com" />
+
+            <label>单位简介（可选）</label>
+            <input v-model.trim="company.description" placeholder="简单介绍一下单位" />
+        </div>
+
+        <button type="submit"
+                :disabled="loading
+                || !reg.username
+                || !reg.password
+                || (regType==='student' && (!reg.name || !reg.no))
+                || (regType==='company' && !company.unitName)">
+            {{ loading ? '注册中...' : '注册' }}
+        </button>
+    </form>
+
     <div v-if="error" class="err">{{ error }}</div>
-    <div class="meta">登录成功后会保存 JWT 到 <code>localStorage.token</code>，并跳转到学生列表页面。</div>
+    <div v-if="ok" class="meta">{{ ok }}</div>
+    <div class="meta" v-else-if="mode==='login'">登录成功后会保存 JWT 到 <code>localStorage.token</code>，并跳转到学生列表页面。</div>
 </div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
@@ -117,10 +238,37 @@
     createApp({
         data() {
             return {
+                mode: 'login',
                 username: '',
                 password: '',
+                regType: 'student',
+                reg: {
+                    username: '',
+                    password: '',
+                    mail: '',
+                    name: '',
+                    sex: '',
+                    no: '',
+                    className: '',
+                    grade: '',
+                    col: '',
+                    teacher: '',
+                    style: 1
+                },
+                company: {
+                    unitName: '',
+                    unitType: '',
+                    contactPerson: '',
+                    phone: '',
+                    address: '',
+                    city: '',
+                    province: '',
+                    website: '',
+                    description: ''
+                },
                 loading: false,
-                error: ''
+                error: '',
+                ok: ''
             };
         },
         mounted() {
@@ -130,9 +278,18 @@
             }
         },
         methods: {
+            switchMode(next) {
+                this.mode = next;
+                this.error = '';
+                this.ok = '';
+                if (next === 'login' && this.reg.username) {
+                    this.username = this.reg.username;
+                }
+            },
             async login() {
                 this.loading = true;
                 this.error = '';
+                this.ok = '';
                 try {
                     const resp = await fetch('/api/v1/auth/login', {
                         method: 'POST',
@@ -161,6 +318,72 @@
                     window.location.href = '/students.html';
                 } catch (e) {
                     this.error = e && e.message ? e.message : '登录失败';
+                } finally {
+                    this.loading = false;
+                }
+            },
+            async register() {
+                this.loading = true;
+                this.error = '';
+                this.ok = '';
+                try {
+                    const url = this.regType === 'company'
+                        ? '/api/v1/auth/register/company'
+                        : '/api/v1/auth/register';
+
+                    const payload = this.regType === 'company'
+                        ? {
+                            username: this.reg.username,
+                            password: this.reg.password,
+                            mail: this.reg.mail || null,
+                            unitName: this.company.unitName,
+                            unitType: this.company.unitType || null,
+                            contactPerson: this.company.contactPerson || null,
+                            phone: this.company.phone || null,
+                            address: this.company.address || null,
+                            city: this.company.city || null,
+                            province: this.company.province || null,
+                            website: this.company.website || null,
+                            description: this.company.description || null
+                        }
+                        : {
+                            username: this.reg.username,
+                            password: this.reg.password,
+                            mail: this.reg.mail || null,
+                            name: this.reg.name,
+                            sex: this.reg.sex || null,
+                            no: this.reg.no,
+                            className: this.reg.className || null,
+                            grade: this.reg.grade || null,
+                            col: this.reg.col || null,
+                            teacher: this.reg.teacher || null,
+                            style: this.reg.style
+                        };
+
+                    const resp = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (resp.status === 409) {
+                        throw new Error('用户名或单位名称已存在');
+                    }
+                    if (!resp.ok) {
+                        const text = await resp.text().catch(() => '');
+                        throw new Error('注册失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+                    }
+
+                    const data = await resp.json();
+                    if (this.regType === 'company') {
+                        this.ok = '企业注册成功：' + data.username + '（单位：' + (data.unitName || this.company.unitName) + '），请使用该账号登录。';
+                    } else {
+                        this.ok = '学生注册成功：' + data.username + '（学号：' + this.reg.no + '），请使用该账号登录。';
+                    }
+                    this.reg.password = '';
+                    this.switchMode('login');
+                } catch (e) {
+                    this.error = e && e.message ? e.message : '注册失败';
                 } finally {
                     this.loading = false;
                 }
