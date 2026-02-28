@@ -1,7 +1,9 @@
 package com.student.controller;
 
-import com.student.entity.Student;
-import com.student.service.StudentService;
+import com.student.entity.Person;
+import com.student.entity.StuInfo;
+import com.student.service.PersonService;
+import com.student.service.StuInfoService;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -9,16 +11,57 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+
 @RestController
 @RequestMapping("/api/v1/students")
 public class StudentController {
 
     @Resource
-    private StudentService studentService;
+    private PersonService personService;
+
+    @Resource
+    private StuInfoService stuInfoService;
+
+    public record StudentInfoResponse(
+            Integer personId,
+            String username,
+            String name,
+            String sex,
+            String no,
+            String className,
+            String grade,
+            String col,
+            String teacher,
+            String mail
+    ) {
+        public static StudentInfoResponse from(Person person, StuInfo stuInfo) {
+            return new StudentInfoResponse(
+                    person.getPersonId(),
+                    person.getName(),
+                    stuInfo != null ? stuInfo.getName() : null,
+                    stuInfo != null ? stuInfo.getSex() : null,
+                    stuInfo != null ? stuInfo.getNo() : null,
+                    stuInfo != null ? stuInfo.getClassName() : null,
+                    stuInfo != null ? stuInfo.getGrade() : null,
+                    stuInfo != null ? stuInfo.getCol() : null,
+                    stuInfo != null ? stuInfo.getTeacher() : null,
+                    person.getMail()
+            );
+        }
+    }
 
     @GetMapping
-    public List<Student> listStudents() {
-        return studentService.listAll();
-    }
-}
+    public List<StudentInfoResponse> listStudents() {
+        // 获取所有学生用户（style=1表示普通用户/学生）
+        List<Person> persons = personService.listByStyle(1);
 
+        return persons.stream()
+                .map(person -> {
+                    // 根据personId获取对应的StuInfo信息
+                    StuInfo stuInfo = stuInfoService.getById(person.getPersonId());
+                    return StudentInfoResponse.from(person, stuInfo);
+                })
+                .toList();
+    }
+
+}

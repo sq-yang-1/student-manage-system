@@ -1,17 +1,10 @@
 package com.student.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.student.entity.Files;
-import com.student.entity.Person;
-import com.student.entity.StuInfo;
-import com.student.entity.StudentUnitMessage;
-import com.student.entity.Unit;
+import com.student.entity.*;
 import com.student.security.PersonPrincipal;
-import com.student.service.FilesService;
-import com.student.service.PersonService;
-import com.student.service.StuInfoService;
-import com.student.service.StudentUnitMessageService;
-import com.student.service.UnitService;
+import com.student.service.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8" />
+    <meta charset="UTF-8"/>
     <title>学生列表</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -11,6 +11,7 @@
             padding: 24px;
             background: #f5f7fa;
         }
+
         .container {
             max-width: 980px;
             margin: 0 auto;
@@ -19,6 +20,7 @@
             box-shadow: 0 10px 30px rgba(15, 35, 52, 0.08);
             padding: 24px 28px 32px;
         }
+
         .topbar {
             display: flex;
             align-items: flex-start;
@@ -26,29 +28,35 @@
             gap: 16px;
             margin-bottom: 16px;
         }
+
         h1 {
             margin: 0 0 6px;
             font-size: 22px;
             color: #1f2933;
         }
+
         .who {
             font-size: 13px;
             color: #64748b;
         }
+
         .menu {
             display: flex;
             gap: 8px;
             flex-wrap: wrap;
             justify-content: flex-end;
         }
+
         .menu button {
             background: #0f172a;
             box-shadow: 0 2px 6px rgba(15, 23, 42, 0.20);
         }
+
         .menu button.active {
             background: #2563eb;
             box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
         }
+
         .toolbar {
             display: flex;
             align-items: center;
@@ -56,41 +64,50 @@
             margin-bottom: 16px;
             gap: 12px;
         }
+
         .status {
             font-size: 13px;
             color: #6c7a89;
         }
+
         .status span.ok {
             color: #16a34a;
         }
+
         .status span.err {
             color: #dc2626;
         }
+
         table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 8px;
         }
+
         th, td {
             padding: 10px 12px;
             border-bottom: 1px solid #e5e9f0;
             font-size: 14px;
             text-align: left;
         }
+
         th {
             background: #f8fafc;
             color: #4b5563;
             font-weight: 600;
         }
+
         tr:hover td {
             background: #f9fbff;
         }
+
         .empty {
             padding: 24px 0;
             text-align: center;
             color: #9ca3af;
             font-size: 14px;
         }
+
         button {
             border-radius: 999px;
             border: none;
@@ -104,11 +121,81 @@
             gap: 6px;
             box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
         }
+
         button:disabled {
             opacity: 0.6;
             cursor: default;
             box-shadow: none;
         }
+
+        /* 企业详情弹窗样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e5e9f0;
+        }
+
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #111827;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #9ca3af;
+        }
+
+        .unit-detail-grid {
+            display: grid;
+            gap: 12px;
+            font-size: 14px;
+        }
+
+        .detail-item {
+            display: flex;
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #4b5563;
+            min-width: 100px;
+        }
+
+        .detail-value {
+            color: #111827;
+            flex: 1;
+        }
+
     </style>
 </head>
 <body>
@@ -116,13 +203,23 @@
     <div class="topbar">
         <div>
             <h1>学生管理系统</h1>
-            <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ currentUser.style === '2' ? '管理员' : '普通用户' }}）</div>
+            <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ currentUser.style === '2' ? '管理员' : '普通用户'
+                }}）
+            </div>
         </div>
         <div class="menu">
-            <button :class="{active: activeMenu==='students'}" @click="activeMenu='students'; loadStudents()">学生列表</button>
-            <button :class="{active: activeMenu==='resume'}" @click="activeMenu='resume'; loadResumePage()">简历管理</button>
-            <button :class="{active: activeMenu==='profile'}" @click="activeMenu='profile'; loadProfile()">个人信息</button>
-            <button v-if="currentUser.style === '2'" :class="{active: activeMenu==='register'}" @click="activeMenu='register'; loadUsers()">用户注册</button>
+            <button :class="{active: activeMenu==='students'}" @click="activeMenu='students'; loadStudents()">学生列表
+            </button>
+            <button v-if="currentUser.style === '2'" :class="{active: activeMenu==='units'}"
+                    @click="activeMenu='units'; loadUnits()">企业列表
+            </button>
+            <button :class="{active: activeMenu==='resume'}" @click="activeMenu='resume'; loadResumePage()">简历管理
+            </button>
+            <button :class="{active: activeMenu==='profile'}" @click="activeMenu='profile'; loadProfile()">个人信息
+            </button>
+            <button v-if="currentUser.style === '2'" :class="{active: activeMenu==='register'}"
+                    @click="activeMenu='register'; loadUsers()">用户注册
+            </button>
             <button @click="logout">退出登录</button>
         </div>
     </div>
@@ -137,88 +234,144 @@
             <span v-if="loading">重新加载中...</span>
             <span v-else>重新加载</span>
         </button>
+        <button v-if="activeMenu==='units'" @click="loadUnits" :disabled="loading">
+            <span v-if="loading">刷新中...</span>
+            <span v-else>刷新</span>
+        </button>
         <button v-if="activeMenu==='resume'" @click="loadResumePage" :disabled="loading">
             <span v-if="loading">刷新中...</span>
             <span v-else>刷新</span>
         </button>
     </div>
 
-    <!-- 学生列表（管理员）或 企业列表（学生用户） -->
-    <div v-if="activeMenu==='students'">
-        <table v-if="(currentUser.style === '2' && students.length) || (currentUser.style !== '2' && units.length)">
-        <thead>
-        <tr>
-            <th style="width: 80px;">ID</th>
-            <th v-if="currentUser.style === '2'">姓名</th>
-            <th v-else>单位名称</th>
-            <th v-if="currentUser.style !== '2'" style="width: 160px;">所在城市</th>
-            <th v-if="currentUser.style !== '2'" style="width: 140px;">联系人</th>
-            <th v-if="currentUser.style !== '2'" style="width: 140px;">联系电话</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr v-if="currentUser.style === '2'" v-for="s in students" :key="s.id">
-            <td>{{ s.id }}</td>
-            <td>{{ s.name }}</td>
-        </tr>
-        <tr v-else v-for="u in units" :key="u.unitId">
-            <td>{{ u.unitId }}</td>
-            <td>
-                <a href="javascript:void(0)" @click="loadUnitDetail(u)" style="color:#2563eb; text-decoration:underline;">
-                    {{ u.unitName }}
-                </a>
-            </td>
-            <td>{{ u.city || (u.province || '-') }}</td>
-            <td>{{ u.contactPerson || '-' }}</td>
-            <td>{{ u.phone || '-' }}</td>
-        </tr>
-        </tbody>
+    <!-- 学生列表（管理员） -->
+    <div v-if="activeMenu==='students' && currentUser.style === '2'">
+        <table v-if="students.length">
+            <thead>
+            <tr>
+                <th style="width: 80px;">用户ID</th>
+                <th style="width: 120px;">用户名</th>
+                <th style="width: 100px;">姓名</th>
+                <th style="width: 60px;">性别</th>
+                <th style="width: 120px;">学号</th>
+                <th style="width: 100px;">班级</th>
+                <th style="width: 80px;">年级</th>
+                <th style="width: 120px;">学院</th>
+                <th style="width: 100px;">教师</th>
+                <th>邮箱</th>
+                <th style="width: 100px;">操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr v-for="s in students" :key="s.personId">
+                <td>{{ s.personId }}</td>
+                <td>{{ s.username }}</td>
+                <td>{{ s.name || '-' }}</td>
+                <td>{{ s.sex || '-' }}</td>
+                <td>{{ s.no || '-' }}</td>
+                <td>{{ s.className || '-' }}</td>
+                <td>{{ s.grade || '-' }}</td>
+                <td>{{ s.col || '-' }}</td>
+                <td>{{ s.teacher || '-' }}</td>
+                <td>{{ s.mail || '-' }}</td>
+                <td>
+                    <button @click="deleteStudent(s)" :disabled="loading"
+                            style="background:#dc2626; box-shadow:none; padding:4px 8px; font-size:12px;">
+                        删除
+                    </button>
+                </td>
+            </tr>
+            </tbody>
         </table>
-        <div v-else class="empty">
-            {{ currentUser.style === '2' ? '目前还没有学生数据。' : '目前还没有企业数据。' }}
-        </div>
+        <div v-else class="empty">目前还没有学生数据。</div>
+    </div>
 
-        <!-- 企业详情（仅学生用户） -->
-        <div v-if="currentUser.style !== '2' && selectedUnit" style="margin-top:16px; border:1px solid #e5e9f0; border-radius:12px; padding:14px; font-size:13px; color:#334155;">
-            <div style="font-weight:600; color:#111827; margin-bottom:8px;">企业详情：{{ selectedUnit.unitName }}</div>
-            <div>单位类型：<b>{{ selectedUnit.unitType || '-' }}</b></div>
-            <div>所在省份：<b>{{ selectedUnit.province || '-' }}</b></div>
-            <div>所在城市：<b>{{ selectedUnit.city || '-' }}</b></div>
-            <div>联系人：<b>{{ selectedUnit.contactPerson || '-' }}</b></div>
-            <div>联系电话：<b>{{ selectedUnit.phone || '-' }}</b></div>
-            <div>邮箱：<b>{{ selectedUnit.email || '-' }}</b></div>
-            <div>地址：<b>{{ selectedUnit.address || '-' }}</b></div>
-            <div>官网：<b>{{ selectedUnit.website || '-' }}</b></div>
-            <div style="margin-top:6px;">简介：<b>{{ selectedUnit.description || '暂无简介' }}</b></div>
+    <!-- 企业详情（仅学生用户） -->
+    <div v-if="currentUser.style !== '2' && selectedUnit"
+         style="margin-top:16px; border:1px solid #e5e9f0; border-radius:12px; padding:14px; font-size:13px; color:#334155;">
 
-            <!-- 留言区域 -->
-            <div style="margin-top:14px; border-top:1px solid #e5e9f0; padding-top:10px;">
-                <div style="font-weight:600; color:#111827; margin-bottom:8px;">与该企业留言交流</div>
-                <div style="margin-bottom:8px;">
+        <div style="font-weight:600; color:#111827; margin-bottom:8px;">企业详情：{{ selectedUnit.unitName }}</div>
+        <div>单位类型：<b>{{ selectedUnit.unitType || '-' }}</b></div>
+        <div>所在省份：<b>{{ selectedUnit.province || '-' }}</b></div>
+        <div>所在城市：<b>{{ selectedUnit.city || '-' }}</b></div>
+        <div>联系人：<b>{{ selectedUnit.contactPerson || '-' }}</b></div>
+        <div>联系电话：<b>{{ selectedUnit.phone || '-' }}</b></div>
+        <div>邮箱：<b>{{ selectedUnit.email || '-' }}</b></div>
+        <div>地址：<b>{{ selectedUnit.address || '-' }}</b></div>
+        <div>官网：<b>{{ selectedUnit.website || '-' }}</b></div>
+        <div style="margin-top:6px;">简介：<b>{{ selectedUnit.description || '暂无简介' }}</b></div>
+
+        <!-- 留言区域 -->
+        <div style="margin-top:14px; border-top:1px solid #e5e9f0; padding-top:10px;">
+            <div style="font-weight:600; color:#111827; margin-bottom:8px;">与该企业留言交流</div>
+            <div style="margin-bottom:8px;">
                     <textarea v-model="newMessage"
                               rows="3"
                               placeholder="给企业留言，最多200字"
                               style="width:100%; box-sizing:border-box; padding:8px 10px; border-radius:10px; border:1px solid #e5e9f0; font-size:13px; resize:vertical;"></textarea>
-                    <div style="text-align:right; margin-top:6px;">
-                        <button @click="sendMessage" :disabled="loading || !newMessage.trim()" style="justify-content:center;">
-                            {{ loading ? '发送中...' : '发送留言' }}
-                        </button>
-                    </div>
+                <div style="text-align:right; margin-top:6px;">
+                    <button @click="sendMessage" :disabled="loading || !newMessage.trim()"
+                            style="justify-content:center;">
+                        {{ loading ? '发送中...' : '发送留言' }}
+                    </button>
                 </div>
-
-                <div style="font-size:13px; color:#4b5563; margin-bottom:4px;">历史留言：</div>
-                <div v-if="messages.length" style="max-height:220px; overflow:auto; border:1px solid #e5e9f0; border-radius:10px; padding:8px 10px;">
-                    <div v-for="m in messages" :key="m.messageId" style="margin-bottom:6px;">
-                        <div>
-                            <b>{{ m.fromRole === 1 ? '我' : '企业' }}：</b>{{ m.content }}
-                        </div>
-                        <div style="font-size:11px; color:#9ca3af;">{{ m.createdAt }}</div>
-                    </div>
-                </div>
-                <div v-else class="empty" style="padding:8px 0;">暂无留言，快来和企业交流吧。</div>
             </div>
+
+            <div style="font-size:13px; color:#4b5563; margin-bottom:4px;">历史留言：</div>
+            <div v-if="messages.length"
+                 style="max-height:220px; overflow:auto; border:1px solid #e5e9f0; border-radius:10px; padding:8px 10px;">
+                <div v-for="m in messages" :key="m.messageId" style="margin-bottom:6px;">
+                    <div>
+                        <b>{{ m.fromRole === 1 ? '我' : '企业' }}：</b>{{ m.content }}
+                    </div>
+                    <div style="font-size:11px; color:#9ca3af;">{{ m.createdAt }}</div>
+                </div>
+            </div>
+            <div v-else class="empty" style="padding:8px 0;">暂无留言，快来和企业交流吧。</div>
         </div>
     </div>
+
+    <!-- 企业列表（管理员专用） -->
+    <div v-if="activeMenu==='units' && currentUser.style === '2'">
+        <table v-if="units.length">
+            <thead>
+            <tr>
+                <th style="width: 80px;">ID</th>
+                <th>单位名称</th>
+                <th style="width: 120px;">单位类型</th>
+                <th style="width: 120px;">所在城市</th>
+                <th style="width: 120px;">联系人</th>
+                <th style="width: 140px;">联系电话</th>
+                <th style="width: 140px;">邮箱</th>
+                <th style="width: 100px;">操作</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr v-for="u in units" :key="u.unitId">
+                <td>{{ u.unitId }}</td>
+                <td>
+                    <a href="javascript:void(0)" @click="showUnitDetailModal(u)"
+                       style="color:#2563eb; text-decoration:underline;">
+                        {{ u.unitName }}
+                    </a>
+                </td>
+                <td>{{ u.unitType || '-' }}</td>
+                <td>{{ u.city || (u.province || '-') }}</td>
+                <td>{{ u.contactPerson || '-' }}</td>
+                <td>{{ u.phone || '-' }}</td>
+                <td>{{ u.email || '-' }}</td>
+                <td>
+                    <button @click="deleteUnit(u)" :disabled="loading"
+                            style="background:#dc2626; box-shadow:none; padding:4px 8px; font-size:12px;">
+                        删除
+                    </button>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <div v-else class="empty">目前还没有企业数据。</div>
+    </div>
+
 
     <!-- 简历管理 -->
     <div v-if="activeMenu==='resume'">
@@ -238,7 +391,7 @@
                 <div style="height:12px;"></div>
                 <div style="font-weight:600; color:#111827; margin-bottom:10px;">上传简历</div>
                 <div style="display:grid; gap:10px;">
-                    <input type="file" @change="onResumeFileChange" />
+                    <input type="file" @change="onResumeFileChange"/>
                     <button @click="uploadResume" :disabled="loading || !resumeFile" style="justify-content:center;">
                         {{ loading ? '上传中...' : '上传' }}
                     </button>
@@ -284,24 +437,29 @@
                 <div style="display:grid; gap:10px;">
                     <div>
                         <div style="font-size:13px; color:#4b5563; margin-bottom:6px;">用户名（<=11）</div>
-                        <input v-model.trim="registerForm.name" placeholder="例如：zhangsan" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;" />
+                        <input v-model.trim="registerForm.name" placeholder="例如：zhangsan"
+                               style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;"/>
                     </div>
                     <div>
                         <div style="font-size:13px; color:#4b5563; margin-bottom:6px;">密码（6~32）</div>
-                        <input v-model="registerForm.password" type="password" placeholder="请输入密码" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;" />
+                        <input v-model="registerForm.password" type="password" placeholder="请输入密码"
+                               style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;"/>
                     </div>
                     <div>
                         <div style="font-size:13px; color:#4b5563; margin-bottom:6px;">邮箱（可选）</div>
-                        <input v-model.trim="registerForm.mail" placeholder="name@example.com" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;" />
+                        <input v-model.trim="registerForm.mail" placeholder="name@example.com"
+                               style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;"/>
                     </div>
                     <div>
                         <div style="font-size:13px; color:#4b5563; margin-bottom:6px;">用户类型</div>
-                        <select v-model.number="registerForm.style" style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;">
+                        <select v-model.number="registerForm.style"
+                                style="width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid #e5e9f0; border-radius:10px;">
                             <option :value="1">普通用户</option>
                             <option :value="2">管理员</option>
                         </select>
                     </div>
-                    <button @click="createUser" :disabled="loading || !registerForm.name || !registerForm.password" style="justify-content:center;">
+                    <button @click="createUser" :disabled="loading || !registerForm.name || !registerForm.password"
+                            style="justify-content:center;">
                         {{ loading ? '提交中...' : '创建用户' }}
                     </button>
                     <div v-if="registerOk" style="font-size:13px; color:#16a34a;">创建成功：{{ registerOk }}</div>
@@ -332,7 +490,8 @@
                         <td>{{ u.mail || '-' }}</td>
                         <td>{{ u.style === 2 ? '管理员' : '普通用户' }}</td>
                         <td>
-                            <button @click="deleteUser(u)" :disabled="loading" style="background:#dc2626; box-shadow:none;">
+                            <button @click="deleteUser(u)" :disabled="loading"
+                                    style="background:#dc2626; box-shadow:none;">
                                 删除
                             </button>
                         </td>
@@ -365,7 +524,8 @@
                     </button>
                 </div>
 
-                <div v-if="profile && profile.stuInfo" style="margin-top:14px; border-top:1px solid #e5e9f0; padding-top:10px;">
+                <div v-if="profile && profile.stuInfo"
+                     style="margin-top:14px; border-top:1px solid #e5e9f0; padding-top:10px;">
                     <div style="font-weight:600; color:#111827; margin-bottom:8px;">学生信息（StuInfo）</div>
                     <div style="display:grid; gap:6px; font-size:13px; color:#334155;">
                         <div>姓名：<b>{{ profile.stuInfo.name || '-' }}</b></div>
@@ -397,11 +557,80 @@
             </div>
         </div>
     </div>
+
+    <!-- 企业详情弹窗（管理员） -->
+    <div v-if="showUnitModal && selectedUnit" class="modal-overlay" @click="closeUnitModal">
+        <div class="modal-content" @click.stop>
+            <div class="modal-header">
+                <div class="modal-title">企业详情 - {{ selectedUnit.unitName }}</div>
+                <button class="close-btn" @click="closeUnitModal">&times;</button>
+            </div>
+            <div class="unit-detail-grid">
+                <div class="detail-item">
+                    <div class="detail-label">单位ID:</div>
+                    <div class="detail-value">{{ selectedUnit.unitId }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">单位名称:</div>
+                    <div class="detail-value">{{ selectedUnit.unitName }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">单位类型:</div>
+                    <div class="detail-value">{{ selectedUnit.unitType || '未填写' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">所在省份:</div>
+                    <div class="detail-value">{{ selectedUnit.province || '未填写' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">所在城市:</div>
+                    <div class="detail-value">{{ selectedUnit.city || '未填写' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">联系人:</div>
+                    <div class="detail-value">{{ selectedUnit.contactPerson || '未填写' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">联系电话:</div>
+                    <div class="detail-value">{{ selectedUnit.phone || '未填写' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">邮箱:</div>
+                    <div class="detail-value">{{ selectedUnit.email || '未填写' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">地址:</div>
+                    <div class="detail-value">{{ selectedUnit.address || '未填写' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">官网:</div>
+                    <div class="detail-value">{{ selectedUnit.website || '未填写' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">状态:</div>
+                    <div class="detail-value">{{ selectedUnit.status === 1 ? '正常' : '停用' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">创建时间:</div>
+                    <div class="detail-value">{{ selectedUnit.createdAt || '未知' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">更新时间:</div>
+                    <div class="detail-value">{{ selectedUnit.updatedAt || '未知' }}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">简介:</div>
+                    <div class="detail-value">{{ selectedUnit.description || '暂无简介' }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
 </div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <script>
-    const { createApp } = Vue;
+    const {createApp} = Vue;
 
     createApp({
         data() {
@@ -410,6 +639,7 @@
                 users: [],
                 units: [],
                 selectedUnit: null,
+                showUnitModal: false,  // 新增
                 messages: [],
                 newMessage: '',
                 resumes: [],
@@ -442,7 +672,7 @@
             authHeader() {
                 const token = localStorage.getItem('token');
                 if (!token) return null;
-                return { 'Authorization': 'Bearer ' + token };
+                return {'Authorization': 'Bearer ' + token};
             },
             ensureAuthed() {
                 const token = localStorage.getItem('token');
@@ -461,7 +691,7 @@
                 this.loading = true;
                 this.error = '';
                 try {
-                    const resp = await fetch('/api/v1/profile/me', { headers: this.authHeader() });
+                    const resp = await fetch('/api/v1/profile/me', {headers: this.authHeader()});
                     if (resp.status === 401) {
                         localStorage.removeItem('token');
                         window.location.href = '/login.html';
@@ -481,7 +711,7 @@
                 this.loading = true;
                 this.error = '';
                 try {
-                    const resp = await fetch('/api/v1/stuinfo/me', { headers: this.authHeader() });
+                    const resp = await fetch('/api/v1/stuinfo/me', {headers: this.authHeader()});
                     if (resp.status === 401) {
                         localStorage.removeItem('token');
                         window.location.href = '/login.html';
@@ -505,7 +735,7 @@
                 this.loading = true;
                 this.error = '';
                 try {
-                    const resp = await fetch('/api/v1/resume', { headers: this.authHeader() });
+                    const resp = await fetch('/api/v1/resume', {headers: this.authHeader()});
                     if (resp.status === 401) {
                         localStorage.removeItem('token');
                         window.location.href = '/login.html';
@@ -594,7 +824,7 @@
                 try {
                     const isAdmin = this.currentUser.style === '2';
                     const url = isAdmin ? '/api/v1/students' : '/api/v1/units';
-                    const resp = await fetch(url, { headers: this.authHeader() });
+                    const resp = await fetch(url, {headers: this.authHeader()});
                     if (resp.status === 401) {
                         localStorage.removeItem('token');
                         window.location.href = '/login.html';
@@ -669,7 +899,7 @@
                             'Content-Type': 'application/json',
                             ...this.authHeader()
                         },
-                        body: JSON.stringify({ content: this.newMessage.trim() })
+                        body: JSON.stringify({content: this.newMessage.trim()})
                     });
                     if (resp.status === 401) {
                         localStorage.removeItem('token');
@@ -815,7 +1045,97 @@
                 } finally {
                     this.loading = false;
                 }
+            }, async loadUnits() {
+                if (!this.ensureAuthed()) return;
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/units', {headers: this.authHeader()});
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok) {
+                        throw new Error('HTTP ' + resp.status);
+                    }
+                    this.units = await resp.json();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                    this.units = [];
+                } finally {
+                    this.loading = false;
+                }
             },
+
+            showUnitDetailModal(u) {
+                this.selectedUnit = u;
+                this.showUnitModal = true;
+            },
+
+            closeUnitModal() {
+                this.showUnitModal = false;
+                this.selectedUnit = null;
+            },
+
+            async deleteUnit(u) {
+                if (!this.ensureAuthed()) return;
+                if (!confirm(`确认删除企业 ${u.unitName}（ID=${u.unitId}）吗？此操作不可恢复。`)) {
+                    return;
+                }
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/units/' + u.unitId, {
+                        method: 'DELETE',
+                        headers: this.authHeader()
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok && resp.status !== 204) {
+                        const text = await resp.text().catch(() => '');
+                        throw new Error('删除失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+                    }
+                    await this.loadUnits();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            async deleteStudent(s) {
+                if (!this.ensureAuthed()) return;
+                if (!confirm(`确认删除学生 ${s.name || s.username}（ID=${s.personId}）吗？此操作会删除该用户的所有相关信息。`)) {
+                    return;
+                }
+                this.loading = true;
+                this.error = '';
+                try {
+                    const resp = await fetch('/api/v1/admin/users/' + s.personId, {
+                        method: 'DELETE',
+                        headers: this.authHeader()
+                    });
+                    if (resp.status === 401) {
+                        localStorage.removeItem('token');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                    if (!resp.ok && resp.status !== 204) {
+                        const text = await resp.text().catch(() => '');
+                        throw new Error('删除失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+                    }
+                    await this.loadStudents();
+                } catch (e) {
+                    this.error = e.message || '未知错误';
+                } finally {
+                    this.loading = false;
+                }
+            },
+
             logout() {
                 localStorage.removeItem('token');
                 localStorage.removeItem('tokenType');

@@ -2,13 +2,9 @@ package com.student.controller;
 
 import com.student.entity.Unit;
 import com.student.service.UnitService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -57,5 +53,16 @@ public class UnitController {
         }
         return unit;
     }
+
+    @DeleteMapping("/{unitId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteUnit(@PathVariable("unitId") Integer unitId) {
+        Unit unit = unitService.getById(unitId);
+        if (unit == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "单位不存在");
+        }
+        unitService.removeById(unitId);
+    }
+
 }
 
