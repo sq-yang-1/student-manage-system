@@ -26,10 +26,13 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/v1/auth/**",
-                                "/api/v1/dev/**",
-                                "/api/v1/test/**",
                                 "/login.html",
                                 "/students.html",
+                                "/units.html",
+                                "/resume.html",
+                                "/profile.html",
+                                "/register.html",
+                                "/jobs.html",
                                 "/",
                                 "/error",
                                 "/favicon.ico",
@@ -55,4 +58,3 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 }
-

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>企业管理</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/css/students.css" />
+</head>
+<body>
+<div id="app" class="container">
+  <div class="topbar">
+    <div>
+      <h1>学生管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+    </div>
+    <div class="menu">
+      <button @click="go('/students.html')">学生列表</button>
+      <button v-if="Number(currentUser.style) === 2" class="active">企业管理</button>
+      <button @click="go('/jobs.html')">岗位管理</button>
+      <button @click="go('/resume.html')">简历管理</button>
+      <button @click="go('/profile.html')">个人信息</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/register.html')">用户注册</button>
+      <button @click="logout">退出登录</button>
+    </div>
+  </div>
+
+  <div v-if="Number(currentUser.style) !== 2" class="empty">仅管理员可访问该页面。</div>
+
+  <template v-else>
+    <div class="toolbar">
+      <div class="status">
+        状态：
+        <span v-if="error" class="err">加载失败：{{ error }}</span>
+        <span v-else-if="loading">加载中...</span>
+        <span v-else class="ok">就绪</span>
+      </div>
+      <button @click="loadUnits" :disabled="loading">刷新</button>
+    </div>
+
+    <table v-if="units.length">
+      <thead>
+      <tr>
+        <th class="w-80">ID</th>
+        <th>单位名称</th>
+        <th class="w-120">单位类型</th>
+        <th class="w-120">所在城市</th>
+        <th class="w-120">联系人</th>
+        <th class="w-140">联系电话</th>
+        <th class="w-140">邮箱</th>
+        <th class="w-100">操作</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr v-for="u in units" :key="u.unitId">
+        <td>{{ u.unitId }}</td>
+        <td><a href="javascript:void(0)" @click="showUnitDetailModal(u)" class="link-primary">{{ u.unitName }}</a></td>
+        <td>{{ u.unitType || '-' }}</td>
+        <td>{{ u.city || (u.province || '-') }}</td>
+        <td>{{ u.contactPerson || '-' }}</td>
+        <td>{{ u.phone || '-' }}</td>
+        <td>{{ u.email || '-' }}</td>
+        <td><button @click="deleteUnit(u)" :disabled="loading" class="danger-btn mini-btn">删除</button></td>
+      </tr>
+      </tbody>
+    </table>
+    <div v-else class="empty">目前还没有企业数据。</div>
+  </template>
+
+  <div v-if="showUnitModal && selectedUnit" class="modal-overlay" @click="closeUnitModal">
+    <div class="modal-content" @click.stop>
+      <div class="modal-header">
+        <div class="modal-title">企业详情 - {{ selectedUnit.unitName }}</div>
+        <button class="close-btn" @click="closeUnitModal">&times;</button>
+      </div>
+      <div class="unit-detail-grid">
+        <div class="detail-item"><div class="detail-label">单位ID:</div><div class="detail-value">{{ selectedUnit.unitId }}</div></div>
+        <div class="detail-item"><div class="detail-label">单位名称:</div><div class="detail-value">{{ selectedUnit.unitName }}</div></div>
+        <div class="detail-item"><div class="detail-label">单位类型:</div><div class="detail-value">{{ selectedUnit.unitType || '未填写' }}</div></div>
+        <div class="detail-item"><div class="detail-label">所在省份:</div><div class="detail-value">{{ selectedUnit.province || '未填写' }}</div></div>
+        <div class="detail-item"><div class="detail-label">所在城市:</div><div class="detail-value">{{ selectedUnit.city || '未填写' }}</div></div>
+        <div class="detail-item"><div class="detail-label">联系人:</div><div class="detail-value">{{ selectedUnit.contactPerson || '未填写' }}</div></div>
+        <div class="detail-item"><div class="detail-label">联系电话:</div><div class="detail-value">{{ selectedUnit.phone || '未填写' }}</div></div>
+        <div class="detail-item"><div class="detail-label">邮箱:</div><div class="detail-value">{{ selectedUnit.email || '未填写' }}</div></div>
+        <div class="detail-item"><div class="detail-label">地址:</div><div class="detail-value">{{ selectedUnit.address || '未填写' }}</div></div>
+        <div class="detail-item"><div class="detail-label">官网:</div><div class="detail-value">{{ selectedUnit.website || '未填写' }}</div></div>
+        <div class="detail-item"><div class="detail-label">状态:</div><div class="detail-value">{{ selectedUnit.status === 1 ? '正常' : '停用' }}</div></div>
+        <div class="detail-item"><div class="detail-label">创建时间:</div><div class="detail-value">{{ selectedUnit.createdAt || '未知' }}</div></div>
+        <div class="detail-item"><div class="detail-label">更新时间:</div><div class="detail-value">{{ selectedUnit.updatedAt || '未知' }}</div></div>
+        <div class="detail-item"><div class="detail-label">简介:</div><div class="detail-value">{{ selectedUnit.description || '暂无简介' }}</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script type="module" src="/js/pages/units-page.js"></script>
+</body>
+</html>

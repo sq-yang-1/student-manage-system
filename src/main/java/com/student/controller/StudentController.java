@@ -1,10 +1,12 @@
 package com.student.controller;
 
 import com.student.entity.Person;
+import com.student.entity.PersonStyle;
 import com.student.entity.StuInfo;
 import com.student.service.PersonService;
 import com.student.service.StuInfoService;
 import jakarta.annotation.Resource;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,6 +16,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/students")
+@PreAuthorize("hasAnyRole('ADMIN','COMPANY')")
 public class StudentController {
 
     @Resource
@@ -53,7 +56,7 @@ public class StudentController {
     @GetMapping
     public List<StudentInfoResponse> listStudents() {
         // 获取所有学生用户（style=1表示普通用户/学生）
-        List<Person> persons = personService.listByStyle(1);
+        List<Person> persons = personService.listByStyle(PersonStyle.STUDENT);
 
         return persons.stream()
                 .map(person -> {

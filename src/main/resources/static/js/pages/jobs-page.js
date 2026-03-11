@@ -1,0 +1,248 @@
+import {clearAuth, ensureAuthed, getAuthHeader, redirectToLogin} from '../common/auth.js';
+import {handleUnauthorized, readErrorText} from '../common/http.js';
+import {
+    createJob as apiCreateJob,
+    deleteJob as apiDeleteJob,
+    fetchJobRecommendations,
+    fetchJobs,
+    fetchMyJobPreference,
+    fetchMyJobs,
+    updateMyJobPreference
+} from '../students/api.js';
+
+const { createApp } = window.Vue;
+
+createApp({
+  data() {
+    return {
+      loading: false,
+      error: '',
+      currentUser: {
+        name: '',
+        style: ''
+      },
+      prefForm: {
+        type: '',
+        workPosition: '',
+        workCity: '',
+        wage: '',
+        education: '',
+        strong: '',
+        introduction: '',
+        other: ''
+      },
+      prefOk: '',
+      recommendations: [],
+      jobs: [],
+      jobForm: {
+        unitId: null,
+        title: '',
+        jobType: '',
+        city: '',
+        education: '',
+        salaryMin: null,
+        salaryMax: null,
+        description: '',
+        status: 1
+      },
+      jobOk: ''
+    };
+  },
+  mounted() {
+    if (!ensureAuthed()) return;
+    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.style = localStorage.getItem('style') || '';
+    this.loadPage();
+  },
+  methods: {
+    roleName(style) {
+      const value = Number(style);
+      if (value === 2) return '管理员';
+      if (value === 3) return '企业用户';
+      return '学生用户';
+    },
+    go(path) {
+      window.location.href = path;
+    },
+    logout() {
+      clearAuth();
+      redirectToLogin();
+    },
+    salaryText(min, max) {
+      if (min == null && max == null) return '-';
+      if (min != null && max != null) return `${min}-${max}`;
+      return min != null ? `>=${min}` : `<=${max}`;
+    },
+    async loadPage() {
+      const style = Number(this.currentUser.style);
+      if (style === 1) {
+        await this.loadPreference();
+        await this.loadRecommendations();
+        return;
+      }
+      if (style === 2 || style === 3) {
+        await this.loadMyJobs();
+        return;
+      }
+      this.recommendations = [];
+      this.jobs = [];
+    },
+    async loadPreference() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      this.prefOk = '';
+      try {
+        const resp = await fetchMyJobPreference(getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('加载偏好失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        const data = await resp.json();
+        this.prefForm.type = data.type || '';
+        this.prefForm.workPosition = data.workPosition || '';
+        this.prefForm.workCity = data.workCity || '';
+        this.prefForm.wage = data.wage || '';
+        this.prefForm.education = data.education || '';
+        this.prefForm.strong = data.strong || '';
+        this.prefForm.introduction = data.introduction || '';
+        this.prefForm.other = data.other || '';
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async savePreference() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      this.prefOk = '';
+      try {
+        const resp = await updateMyJobPreference({
+          type: this.prefForm.type,
+          workPosition: this.prefForm.workPosition,
+          workCity: this.prefForm.workCity,
+          wage: this.prefForm.wage,
+          education: this.prefForm.education,
+          strong: this.prefForm.strong,
+          introduction: this.prefForm.introduction,
+          other: this.prefForm.other
+        }, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('保存失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        this.prefOk = '偏好已保存';
+        await this.loadRecommendations();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async loadRecommendations() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await fetchJobRecommendations(20, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('加载推荐失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        this.recommendations = await resp.json();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+        this.recommendations = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+    async loadMyJobs() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const style = Number(this.currentUser.style);
+        const resp = style === 2
+          ? await fetchJobs(true, getAuthHeader())
+          : await fetchMyJobs(getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('加载岗位失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        this.jobs = await resp.json();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+        this.jobs = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+    async createJob() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      this.jobOk = '';
+      try {
+        const payload = {
+          unitId: Number(this.currentUser.style) === 2 ? this.jobForm.unitId : null,
+          title: this.jobForm.title,
+          jobType: this.jobForm.jobType,
+          city: this.jobForm.city,
+          education: this.jobForm.education,
+          salaryMin: this.jobForm.salaryMin,
+          salaryMax: this.jobForm.salaryMax,
+          description: this.jobForm.description,
+          status: this.jobForm.status
+        };
+
+        const resp = await apiCreateJob(payload, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('发布失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        const data = await resp.json();
+        this.jobOk = '发布成功：' + data.title + '（ID=' + data.jobId + '）';
+        this.jobForm.title = '';
+        this.jobForm.jobType = '';
+        this.jobForm.city = '';
+        this.jobForm.education = '';
+        this.jobForm.salaryMin = null;
+        this.jobForm.salaryMax = null;
+        this.jobForm.description = '';
+        this.jobForm.status = 1;
+        await this.loadMyJobs();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async deleteJob(job) {
+      if (!ensureAuthed()) return;
+      if (!confirm(`确认删除岗位 ${job.title}（ID=${job.jobId}）吗？`)) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await apiDeleteJob(job.jobId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok && resp.status !== 204) {
+          const text = await readErrorText(resp);
+          throw new Error('删除失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        await this.loadMyJobs();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    }
+  }
+}).mount('#app');

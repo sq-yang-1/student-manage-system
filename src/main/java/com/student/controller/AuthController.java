@@ -1,6 +1,7 @@
 package com.student.controller;
 
 import com.student.entity.Person;
+import com.student.entity.PersonStyle;
 import com.student.entity.StuInfo;
 import com.student.entity.Unit;
 import com.student.security.JwtService;
@@ -99,8 +100,8 @@ public class AuthController {
             @Size(max = 11, message = "教师长度不能超过11")
             String teacher,
 
-            @Min(value = 1, message = "用户类型只能为1或2")
-            @Max(value = 2, message = "用户类型只能为1或2")
+            @Min(value = 1, message = "学生注册用户类型固定为1")
+            @Max(value = 1, message = "学生注册用户类型固定为1")
             Integer style
     ) {
     }
@@ -194,7 +195,7 @@ public class AuthController {
         p.setName(req.username());
         p.setPassword(passwordEncoder.encode(req.password()));
         p.setMail(req.mail());
-        p.setStyle(req.style() == null ? 1 : req.style());
+        p.setStyle(PersonStyle.STUDENT);
         personService.save(p);
 
         StuInfo info = new StuInfo();
@@ -226,7 +227,7 @@ public class AuthController {
         p.setName(req.username());
         p.setPassword(passwordEncoder.encode(req.password()));
         p.setMail(req.mail());
-        p.setStyle(1);
+        p.setStyle(PersonStyle.COMPANY);
         personService.save(p);
 
         Unit unit = new Unit();
@@ -235,6 +236,7 @@ public class AuthController {
         unit.setContactPerson(req.contactPerson());
         unit.setPhone(req.phone());
         unit.setEmail(req.mail());
+        unit.setOwnerPersonId(p.getPersonId());
         unit.setAddress(req.address());
         unit.setCity(req.city());
         unit.setProvince(req.province());
@@ -262,4 +264,3 @@ public class AuthController {
     public static class UnauthorizedException extends RuntimeException {
     }
 }
-

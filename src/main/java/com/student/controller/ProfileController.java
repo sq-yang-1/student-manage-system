@@ -54,18 +54,15 @@ public class ProfileController {
 
         StuInfo stuInfo = stuInfoService.getById(personId);
 
-        // 企业信息：通过邮箱粗略关联
-        Unit unit = null;
-        if (p.getMail() != null) {
-            unit = unitService.getOne(
-                    new LambdaQueryWrapper<Unit>()
-                            .eq(Unit::getEmail, p.getMail())
-                            .last("LIMIT 1")
-            );
-        }
+        // 企业信息：通过 Unit.OwnerPersonID 精确关联
+        Unit unit = unitService.getOne(
+                new LambdaQueryWrapper<Unit>()
+                        .eq(Unit::getOwnerPersonId, personId)
+                        .last("LIMIT 1")
+        );
 
         long resumeCount = filesService.count(
-                new LambdaQueryWrapper<Files>().eq(Files::getPersonId, String.valueOf(personId))
+                new LambdaQueryWrapper<Files>().eq(Files::getPersonId, personId)
         );
 
         long messageCount;
@@ -99,4 +96,3 @@ public class ProfileController {
         accountService.deleteUserByPersonId(principal.getPerson().getPersonId());
     }
 }
-

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>岗位推荐</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/css/students.css" />
+</head>
+<body>
+<div id="app" class="container">
+  <div class="topbar">
+    <div>
+      <h1>学生管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+    </div>
+    <div class="menu">
+      <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
+      <button class="active">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button @click="go('/resume.html')">简历管理</button>
+      <button @click="go('/profile.html')">个人信息</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/register.html')">用户注册</button>
+      <button @click="logout">退出登录</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="status">
+      状态：
+      <span v-if="error" class="err">加载失败：{{ error }}</span>
+      <span v-else-if="loading">加载中...</span>
+      <span v-else class="ok">就绪</span>
+    </div>
+    <button @click="loadPage" :disabled="loading">刷新</button>
+  </div>
+
+  <div v-if="Number(currentUser.style) === 1" class="grid-two">
+    <div class="panel">
+      <div class="panel-title">求职偏好设置</div>
+      <div class="form-stack">
+        <div>
+          <div class="field-label">期望岗位类型</div>
+          <input v-model.trim="prefForm.type" class="control" placeholder="如：互联网/制造业" />
+        </div>
+        <div>
+          <div class="field-label">期望岗位关键词</div>
+          <input v-model.trim="prefForm.workPosition" class="control" placeholder="如：后端开发 Java" />
+        </div>
+        <div>
+          <div class="field-label">期望城市</div>
+          <input v-model.trim="prefForm.workCity" class="control" placeholder="如：上海" />
+        </div>
+        <div>
+          <div class="field-label">期望薪资（数字或区间）</div>
+          <input v-model.trim="prefForm.wage" class="control" placeholder="如：12000 或 10k-15k" />
+        </div>
+        <div>
+          <div class="field-label">学历要求偏好</div>
+          <input v-model.trim="prefForm.education" class="control" placeholder="如：本科" />
+        </div>
+        <div>
+          <div class="field-label">个人优势关键词</div>
+          <input v-model.trim="prefForm.strong" class="control" placeholder="如：SpringBoot, MySQL" />
+        </div>
+        <button @click="savePreference" :disabled="loading" class="btn-center">保存偏好</button>
+        <div v-if="prefOk" class="ok-text">{{ prefOk }}</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">推荐岗位（算法评分）</div>
+        <button @click="loadRecommendations" :disabled="loading">重算推荐</button>
+      </div>
+      <table v-if="recommendations.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-80">分数</th>
+          <th>岗位</th>
+          <th class="w-120">企业</th>
+          <th class="w-100">城市</th>
+          <th class="w-120">薪资</th>
+          <th class="w-180">推荐原因</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="item in recommendations" :key="item.job.jobId">
+          <td><b>{{ item.score }}</b></td>
+          <td>{{ item.job.title }}</td>
+          <td>{{ item.job.unitName || '-' }}</td>
+          <td>{{ item.job.city || '-' }}</td>
+          <td>{{ salaryText(item.job.salaryMin, item.job.salaryMax) }}</td>
+          <td>{{ item.reasons && item.reasons.length ? item.reasons.join('、') : '基础推荐' }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty">暂无推荐岗位，请先完善偏好或等待企业发布岗位。</div>
+    </div>
+  </div>
+
+  <div v-else-if="Number(currentUser.style) === 3 || Number(currentUser.style) === 2" class="grid-two">
+    <div class="panel">
+      <div class="panel-title">发布岗位</div>
+      <div class="form-stack">
+        <div v-if="Number(currentUser.style) === 2">
+          <div class="field-label">企业ID（管理员必填）</div>
+          <input v-model.number="jobForm.unitId" type="number" class="control" placeholder="例如：1" />
+        </div>
+        <div>
+          <div class="field-label">岗位名称</div>
+          <input v-model.trim="jobForm.title" class="control" placeholder="如：Java后端开发实习生" />
+        </div>
+        <div>
+          <div class="field-label">岗位类型</div>
+          <input v-model.trim="jobForm.jobType" class="control" placeholder="如：技术/研发" />
+        </div>
+        <div>
+          <div class="field-label">城市</div>
+          <input v-model.trim="jobForm.city" class="control" placeholder="如：上海" />
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">最低薪资（元）</div>
+            <input v-model.number="jobForm.salaryMin" type="number" class="control" />
+          </div>
+          <div>
+            <div class="field-label">最高薪资（元）</div>
+            <input v-model.number="jobForm.salaryMax" type="number" class="control" />
+          </div>
+        </div>
+        <div>
+          <div class="field-label">学历要求</div>
+          <input v-model.trim="jobForm.education" class="control" placeholder="如：本科" />
+        </div>
+        <div>
+          <div class="field-label">岗位描述</div>
+          <textarea v-model="jobForm.description" rows="4" class="message-input" placeholder="职责、要求、福利等"></textarea>
+        </div>
+        <div>
+          <div class="field-label">状态</div>
+          <select v-model.number="jobForm.status" class="control">
+            <option :value="1">招聘中</option>
+            <option :value="0">已关闭</option>
+          </select>
+        </div>
+        <button @click="createJob" :disabled="loading || !jobForm.title" class="btn-center">发布岗位</button>
+        <div v-if="jobOk" class="ok-text">{{ jobOk }}</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">岗位列表</div>
+        <button @click="loadMyJobs" :disabled="loading">刷新</button>
+      </div>
+      <table v-if="jobs.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-80">ID</th>
+          <th>岗位</th>
+          <th class="w-120">企业</th>
+          <th class="w-100">城市</th>
+          <th class="w-120">薪资</th>
+          <th class="w-90">状态</th>
+          <th class="w-90">操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="j in jobs" :key="j.jobId">
+          <td>{{ j.jobId }}</td>
+          <td>{{ j.title }}</td>
+          <td>{{ j.unitName || '-' }}</td>
+          <td>{{ j.city || '-' }}</td>
+          <td>{{ salaryText(j.salaryMin, j.salaryMax) }}</td>
+          <td>{{ Number(j.status) === 1 ? '招聘中' : '关闭' }}</td>
+          <td><button @click="deleteJob(j)" :disabled="loading" class="danger-btn mini-btn">删除</button></td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty">暂无岗位数据。</div>
+    </div>
+  </div>
+
+  <div v-else class="empty">当前角色暂无岗位推荐功能。</div>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script type="module" src="/js/pages/jobs-page.js"></script>
+</body>
+</html>

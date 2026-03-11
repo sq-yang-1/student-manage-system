@@ -30,6 +30,9 @@ public class Unit {
     @TableField("Email")
     private String email;
 
+    @TableField("OwnerPersonID")
+    private Integer ownerPersonId;
+
     @TableField("Address")
     private String address;
 
@@ -102,6 +105,14 @@ public class Unit {
         this.email = email;
     }
 
+    public Integer getOwnerPersonId() {
+        return ownerPersonId;
+    }
+
+    public void setOwnerPersonId(Integer ownerPersonId) {
+        this.ownerPersonId = ownerPersonId;
+    }
+
     public String getAddress() {
         return address;
     }
@@ -166,4 +177,3 @@ public class Unit {
         this.updatedAt = updatedAt;
     }
 }
-

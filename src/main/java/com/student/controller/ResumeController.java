@@ -11,13 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -54,7 +48,7 @@ public class ResumeController {
 
     @GetMapping
     public List<ResumeFileResponse> listMyResumes(@AuthenticationPrincipal PersonPrincipal principal) {
-        String personId = String.valueOf(principal.getPerson().getPersonId());
+        Integer personId = principal.getPerson().getPersonId();
         return filesService.list(new LambdaQueryWrapper<Files>()
                         .eq(Files::getPersonId, personId)
                         .orderByDesc(Files::getFileId))
@@ -74,7 +68,7 @@ public class ResumeController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择文件");
         }
 
-        String personId = String.valueOf(principal.getPerson().getPersonId());
+        Integer personId = principal.getPerson().getPersonId();
         String originalName = StringUtils.cleanPath(file.getOriginalFilename() == null ? "resume" : file.getOriginalFilename());
         if (originalName.contains("..")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "文件名不合法");
@@ -85,7 +79,7 @@ public class ResumeController {
 
         String storedName = UUID.randomUUID() + "_" + originalName.replaceAll("[\\\\/]+", "_");
         Path baseDir = Paths.get(uploadDir).toAbsolutePath().normalize();
-        Path userDir = baseDir.resolve(personId);
+        Path userDir = baseDir.resolve(String.valueOf(personId));
         Path target = userDir.resolve(storedName).normalize();
         if (!target.startsWith(userDir)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "文件路径不合法");
@@ -114,7 +108,7 @@ public class ResumeController {
             @AuthenticationPrincipal PersonPrincipal principal,
             @PathVariable("fileId") Integer fileId
     ) {
-        String personId = String.valueOf(principal.getPerson().getPersonId());
+        Integer personId = principal.getPerson().getPersonId();
         Files record = filesService.getOne(new LambdaQueryWrapper<Files>()
                 .eq(Files::getFileId, fileId)
                 .eq(Files::getPersonId, personId)
@@ -128,7 +122,7 @@ public class ResumeController {
 
         Path baseDir = Paths.get(uploadDir).toAbsolutePath().normalize();
         Path target = baseDir.resolve(record.getFileUrl()).normalize();
-        if (!target.startsWith(baseDir.resolve(personId).normalize())) {
+        if (!target.startsWith(baseDir.resolve(String.valueOf(personId)).normalize())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权限");
         }
 
@@ -148,4 +142,3 @@ public class ResumeController {
         return new ResponseEntity<>(bytes, headers, HttpStatus.OK);
     }
 }
-

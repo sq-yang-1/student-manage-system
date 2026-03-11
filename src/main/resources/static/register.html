@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>用户注册管理</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/css/students.css" />
+</head>
+<body>
+<div id="app" class="container">
+  <div class="topbar">
+    <div>
+      <h1>学生管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+    </div>
+    <div class="menu">
+      <button @click="go('/students.html')">学生列表</button>
+      <button @click="go('/units.html')">企业管理</button>
+      <button @click="go('/jobs.html')">岗位管理</button>
+      <button @click="go('/resume.html')">简历管理</button>
+      <button @click="go('/profile.html')">个人信息</button>
+      <button class="active">用户注册</button>
+      <button @click="logout">退出登录</button>
+    </div>
+  </div>
+
+  <div v-if="Number(currentUser.style) !== 2" class="empty">仅管理员可访问该页面。</div>
+
+  <template v-else>
+    <div class="toolbar">
+      <div class="status">
+        状态：
+        <span v-if="error" class="err">加载失败：{{ error }}</span>
+        <span v-else-if="loading">加载中...</span>
+        <span v-else class="ok">就绪</span>
+      </div>
+      <button @click="loadUsers" :disabled="loading">刷新</button>
+    </div>
+
+    <div class="grid-two">
+      <div class="panel">
+        <div class="panel-title">创建新用户</div>
+        <div class="form-stack">
+          <div>
+            <div class="field-label">用户名（<=11）</div>
+            <input v-model.trim="registerForm.name" placeholder="例如：zhangsan" class="control" />
+          </div>
+          <div>
+            <div class="field-label">密码（6~32）</div>
+            <input v-model="registerForm.password" type="password" placeholder="请输入密码" class="control" />
+          </div>
+          <div>
+            <div class="field-label">邮箱（可选）</div>
+            <input v-model.trim="registerForm.mail" placeholder="name@example.com" class="control" />
+          </div>
+          <div>
+            <div class="field-label">用户类型</div>
+            <select v-model.number="registerForm.style" class="control">
+              <option :value="1">普通用户</option>
+              <option :value="2">管理员</option>
+              <option :value="3">企业用户</option>
+            </select>
+          </div>
+          <button @click="createUser" :disabled="loading || !registerForm.name || !registerForm.password" class="btn-center">{{ loading ? '提交中...' : '创建用户' }}</button>
+          <div v-if="registerOk" class="ok-text">创建成功：{{ registerOk }}</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="split-header">
+          <div class="panel-title mb-0">用户列表</div>
+          <button @click="loadUsers" :disabled="loading">刷新</button>
+        </div>
+        <table v-if="users.length" class="table-compact">
+          <thead>
+          <tr>
+            <th class="w-90">ID</th>
+            <th>用户名</th>
+            <th class="w-160">邮箱</th>
+            <th class="w-110">类型</th>
+            <th class="w-90">操作</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr v-for="u in users" :key="u.personId">
+            <td>{{ u.personId }}</td>
+            <td>{{ u.name }}</td>
+            <td>{{ u.mail || '-' }}</td>
+            <td>{{ roleName(u.style) }}</td>
+            <td><button @click="deleteUser(u)" :disabled="loading" class="danger-btn">删除</button></td>
+          </tr>
+          </tbody>
+        </table>
+        <div v-else class="empty">暂无用户数据。</div>
+
+        <div v-if="users.length" class="pagination-row">
+          <div class="pagination-info">显示第 {{ startItem }} - {{ endItem }} 条，共 {{ pagination.total }} 条记录</div>
+          <div class="pagination-controls">
+            <button @click="changePage(pagination.currentPage - 1)" :disabled="pagination.currentPage <= 1 || loading" class="page-btn">上一页</button>
+            <div class="page-list">
+              <button v-for="pageNum in getPageNumbers()"
+                      @click="typeof pageNum === 'number' && changePage(pageNum)"
+                      :class="['page-btn', 'page-chip', {active: pageNum === pagination.currentPage}]"
+                      :disabled="loading || pageNum === '...'">{{ pageNum }}</button>
+            </div>
+            <button @click="changePage(pagination.currentPage + 1)" :disabled="pagination.currentPage >= pagination.totalPages || loading" class="page-btn">下一页</button>
+            <select v-model="pagination.pageSize" @change="changePageSize" class="page-size">
+              <option :value="5">5条/页</option>
+              <option :value="10">10条/页</option>
+              <option :value="20">20条/页</option>
+              <option :value="50">50条/页</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </template>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script type="module" src="/js/pages/register-page.js"></script>
+</body>
+</html>

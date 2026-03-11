@@ -1,10 +1,7 @@
 package com.student.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.student.entity.Files;
-import com.student.entity.Person;
-import com.student.entity.StudentUnitMessage;
-import com.student.entity.Unit;
+import com.student.entity.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,18 +42,18 @@ public class AccountService {
         stuInfoService.removeById(personId);
 
         filesService.remove(
-                new LambdaQueryWrapper<Files>().eq(Files::getPersonId, String.valueOf(personId))
+                new LambdaQueryWrapper<Files>().eq(Files::getPersonId, personId)
         );
 
         messageService.remove(
                 new LambdaQueryWrapper<StudentUnitMessage>().eq(StudentUnitMessage::getStudentId, personId)
         );
 
-        // 2. 如果是企业账号（通过邮箱与 Unit.Email 关联），删除单位及其留言
-        if (p.getMail() != null) {
+        // 2. 如果是企业账号，按 Unit.OwnerPersonID 删除单位及其留言
+        if (p.getStyle() != null && p.getStyle() == PersonStyle.COMPANY) {
             Unit unit = unitService.getOne(
                     new LambdaQueryWrapper<Unit>()
-                            .eq(Unit::getEmail, p.getMail())
+                            .eq(Unit::getOwnerPersonId, personId)
                             .last("LIMIT 1")
             );
             if (unit != null) {
@@ -71,4 +68,3 @@ public class AccountService {
         personService.removeById(personId);
     }
 }
-

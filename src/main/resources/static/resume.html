@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>简历管理</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/css/students.css" />
+</head>
+<body>
+<div id="app" class="container">
+  <div class="topbar">
+    <div>
+      <h1>学生管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+    </div>
+    <div class="menu">
+      <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
+      <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button class="active">简历管理</button>
+      <button @click="go('/profile.html')">个人信息</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/register.html')">用户注册</button>
+      <button @click="logout">退出登录</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="status">
+      状态：
+      <span v-if="error" class="err">加载失败：{{ error }}</span>
+      <span v-else-if="loading">加载中...</span>
+      <span v-else class="ok">就绪</span>
+    </div>
+    <button @click="loadResumePage" :disabled="loading">刷新</button>
+  </div>
+
+  <div v-if="Number(currentUser.style) === 1" class="grid-two">
+    <div class="panel">
+      <div class="panel-title">我的信息（StuInfo）</div>
+      <div v-if="stuInfo" class="kv-grid compact">
+        <div>姓名：<b>{{ stuInfo.name || '-' }}</b></div>
+        <div>学号：<b>{{ stuInfo.no || '-' }}</b></div>
+        <div>班级：<b>{{ stuInfo.className || '-' }}</b></div>
+        <div>年级：<b>{{ stuInfo.grade || '-' }}</b></div>
+        <div>学院：<b>{{ stuInfo.col || '-' }}</b></div>
+        <div>教师：<b>{{ stuInfo.teacher || '-' }}</b></div>
+      </div>
+      <div v-else class="empty tight">暂无 StuInfo（你可以先去注册或补全学生信息）。</div>
+
+      <div class="spacer"></div>
+      <div class="panel-title">上传简历</div>
+      <div class="form-stack">
+        <input type="file" @change="onResumeFileChange" />
+        <button @click="uploadResume" :disabled="loading || !resumeFile" class="btn-center">{{ loading ? '上传中...' : '上传' }}</button>
+        <div v-if="resumeOk" class="ok-text">{{ resumeOk }}</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">我的简历文件</div>
+        <button @click="loadResumes" :disabled="loading">刷新</button>
+      </div>
+      <table v-if="resumes.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-90">ID</th>
+          <th>文件名</th>
+          <th class="w-180">类型</th>
+          <th class="w-120">操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="f in resumes" :key="f.fileId">
+          <td>{{ f.fileId }}</td>
+          <td>{{ f.fileName }}</td>
+          <td>{{ f.fileKind || '-' }}</td>
+          <td><button @click="downloadResume(f)" :disabled="loading">下载</button></td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty">暂无已上传文件。</div>
+    </div>
+  </div>
+
+  <div v-else-if="Number(currentUser.style) === 3" class="panel">
+    <div class="split-header">
+      <div class="panel-title mb-0">本企业收到的简历投递</div>
+      <button @click="loadCompanyDeliveries" :disabled="loading">刷新</button>
+    </div>
+    <table v-if="companyDeliveries.length" class="table-compact">
+      <thead>
+      <tr>
+        <th class="w-90">投递ID</th>
+        <th class="w-90">学生ID</th>
+        <th class="w-120">学生姓名</th>
+        <th>简历文件</th>
+        <th class="w-180">备注</th>
+        <th class="w-160">投递时间</th>
+        <th class="w-180">操作</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr v-for="d in companyDeliveries" :key="d.deliveryId">
+        <td>{{ d.deliveryId }}</td>
+        <td>{{ d.studentId }}</td>
+        <td>{{ d.studentName || '-' }}</td>
+        <td>{{ d.fileName || ('文件ID=' + d.fileId) }}</td>
+        <td>{{ d.note || '-' }}</td>
+        <td>{{ d.createdAt || '-' }}</td>
+        <td>
+          <button @click="previewDeliveredResume(d)" :disabled="loading" class="mini-btn">在线查看</button>
+          <button @click="downloadDeliveredResume(d)" :disabled="loading" class="mini-btn">下载简历</button>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <div v-else class="empty">暂无学生投递记录。</div>
+  </div>
+
+  <div v-else class="empty">管理员暂无独立简历管理页面内容。</div>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script type="module" src="/js/pages/resume-page.js"></script>
+</body>
+</html>

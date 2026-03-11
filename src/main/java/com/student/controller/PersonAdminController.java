@@ -1,21 +1,18 @@
 package com.student.controller;
 
 import com.student.entity.Person;
+import com.student.entity.PersonStyle;
 import com.student.service.AccountService;
 import com.student.service.PersonService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/admin/users")
@@ -45,8 +42,8 @@ public class PersonAdminController {
             @Size(max = 32, message = "邮箱长度不能超过32")
             String mail,
 
-            @Min(value = 1, message = "用户类型只能为1或2")
-            @Max(value = 2, message = "用户类型只能为1或2")
+            @Min(value = 1, message = "用户类型只能为1~3")
+            @Max(value = 3, message = "用户类型只能为1~3")
             Integer style
     ) {
     }
@@ -63,9 +60,12 @@ public class PersonAdminController {
     }
 
     @GetMapping
-    public List<UserResponse> listUsers() {
-        return personService.list().stream().map(UserResponse::from).toList();
-    }
+    public Map<String, Object> listUsers(
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer size) {
+    
+    return personService.pageUsers(page, size);
+}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -78,7 +78,7 @@ public class PersonAdminController {
         p.setName(req.name());
         p.setPassword(passwordEncoder.encode(req.password()));
         p.setMail(req.mail());
-        p.setStyle(req.style() == null ? 1 : req.style());
+        p.setStyle(req.style() == null ? PersonStyle.STUDENT : req.style());
 
         personService.save(p);
         return UserResponse.from(p);
@@ -90,4 +90,3 @@ public class PersonAdminController {
         accountService.deleteUserByPersonId(personId);
     }
 }
-

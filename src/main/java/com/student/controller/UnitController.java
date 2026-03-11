@@ -3,6 +3,7 @@ package com.student.controller;
 import com.student.entity.Unit;
 import com.student.service.UnitService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -56,6 +57,7 @@ public class UnitController {
 
     @DeleteMapping("/{unitId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
     public void deleteUnit(@PathVariable("unitId") Integer unitId) {
         Unit unit = unitService.getById(unitId);
         if (unit == null) {
@@ -65,4 +67,3 @@ public class UnitController {
     }
 
 }
-

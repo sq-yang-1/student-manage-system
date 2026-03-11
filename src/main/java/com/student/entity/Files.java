@@ -23,7 +23,7 @@ public class Files {
     private String fileKind;
 
     @TableField("PersonID")
-    private String personId;
+    private Integer personId;
 
     public Integer getFileId() {
         return fileId;
@@ -57,12 +57,11 @@ public class Files {
         this.fileKind = fileKind;
     }
 
-    public String getPersonId() {
+    public Integer getPersonId() {
         return personId;
     }
 
-    public void setPersonId(String personId) {
+    public void setPersonId(Integer personId) {
         this.personId = personId;
     }
 }
-

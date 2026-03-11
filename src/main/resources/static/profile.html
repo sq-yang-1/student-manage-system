@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>个人信息</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/css/students.css" />
+</head>
+<body>
+<div id="app" class="container">
+  <div class="topbar">
+    <div>
+      <h1>学生管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+    </div>
+    <div class="menu">
+      <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
+      <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button @click="go('/resume.html')">简历管理</button>
+      <button class="active">个人信息</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/register.html')">用户注册</button>
+      <button @click="logout">退出登录</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="status">
+      状态：
+      <span v-if="error" class="err">加载失败：{{ error }}</span>
+      <span v-else-if="loading">加载中...</span>
+      <span v-else class="ok">就绪</span>
+    </div>
+    <button @click="loadProfile" :disabled="loading">刷新</button>
+  </div>
+
+  <div class="grid-profile">
+    <div class="panel">
+      <div class="panel-title">账号信息（Person）</div>
+      <div v-if="profile" class="kv-grid compact">
+        <div>用户ID：<b>{{ profile.personId }}</b></div>
+        <div>用户名：<b>{{ profile.username }}</b></div>
+        <div>邮箱：<b>{{ profile.mail || '-' }}</b></div>
+        <div>用户类型：<b>{{ roleName(profile.style) }}</b></div>
+        <div>简历文件数：<b>{{ profile.resumeCount }}</b></div>
+        <div>相关留言数：<b>{{ profile.messageCount }}</b></div>
+      </div>
+      <div v-else class="empty tight">正在加载个人信息...</div>
+
+      <div v-if="profile" class="section-divider">
+        <button @click="deleteMyAccount" :disabled="loading" class="danger-btn">注销当前账号</button>
+      </div>
+
+      <div v-if="profile && profile.stuInfo" class="section-divider">
+        <div class="sub-title">学生信息（StuInfo）</div>
+        <div class="kv-grid compact">
+          <div>姓名：<b>{{ profile.stuInfo.name || '-' }}</b></div>
+          <div>学号：<b>{{ profile.stuInfo.no || '-' }}</b></div>
+          <div>班级：<b>{{ profile.stuInfo.className || '-' }}</b></div>
+          <div>年级：<b>{{ profile.stuInfo.grade || '-' }}</b></div>
+          <div>学院：<b>{{ profile.stuInfo.col || '-' }}</b></div>
+          <div>教师：<b>{{ profile.stuInfo.teacher || '-' }}</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">单位信息（Unit，若为企业用户）</div>
+      <div v-if="profile && profile.unit" class="kv-grid compact">
+        <div>单位ID：<b>{{ profile.unit.unitId }}</b></div>
+        <div>单位名称：<b>{{ profile.unit.unitName }}</b></div>
+        <div>单位类型：<b>{{ profile.unit.unitType || '-' }}</b></div>
+        <div>所在省份：<b>{{ profile.unit.province || '-' }}</b></div>
+        <div>所在城市：<b>{{ profile.unit.city || '-' }}</b></div>
+        <div>联系人：<b>{{ profile.unit.contactPerson || '-' }}</b></div>
+        <div>联系电话：<b>{{ profile.unit.phone || '-' }}</b></div>
+        <div>邮箱：<b>{{ profile.unit.email || '-' }}</b></div>
+        <div>地址：<b>{{ profile.unit.address || '-' }}</b></div>
+        <div>官网：<b>{{ profile.unit.website || '-' }}</b></div>
+        <div>简介：<b>{{ profile.unit.description || '暂无简介' }}</b></div>
+      </div>
+      <div v-else class="empty tight">当前账号未关联单位信息。</div>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script type="module" src="/js/pages/profile-page.js"></script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 package com.student.security;
 
 import com.student.entity.Person;
+import com.student.entity.PersonStyle;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -24,9 +25,12 @@ public class PersonPrincipal implements UserDetails {
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         Integer style = person.getStyle();
-        // Style: 1普通用户, 2管理员
-        if (style != null && style == 2) {
+        // Style: 1学生, 2管理员, 3企业
+        if (style != null && style == PersonStyle.ADMIN) {
             return List.of(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        if (style != null && style == PersonStyle.COMPANY) {
+            return List.of(new SimpleGrantedAuthority("ROLE_COMPANY"));
         }
         return List.of(new SimpleGrantedAuthority("ROLE_USER"));
     }
@@ -61,4 +65,3 @@ public class PersonPrincipal implements UserDetails {
         return true;
     }
 }
-

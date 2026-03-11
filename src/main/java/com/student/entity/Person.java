@@ -23,7 +23,7 @@ public class Person {
     private String mail;
 
     /**
-     * 用户类型：1普通用户，2管理员
+     * 用户类型：1学生，2管理员，3企业
      */
     @TableField("Style")
     private Integer style;
@@ -68,4 +68,3 @@ public class Person {
         this.style = style;
     }
 }
-

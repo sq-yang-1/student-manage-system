@@ -1,0 +1,157 @@
+export async function fetchProfile(headers) {
+  return await fetch('/api/v1/profile/me', { headers });
+}
+
+export async function fetchStuInfo(headers) {
+  return await fetch('/api/v1/stuinfo/me', { headers });
+}
+
+export async function fetchResumes(headers) {
+  return await fetch('/api/v1/resume', { headers });
+}
+
+export async function uploadResume(file, headers) {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('kind', 'resume');
+  return await fetch('/api/v1/resume', {
+    method: 'POST',
+    headers,
+    body: fd
+  });
+}
+
+export async function downloadResume(fileId, headers) {
+  return await fetch('/api/v1/resume/' + fileId + '/download', { headers });
+}
+
+export async function fetchStudents(headers) {
+  return await fetch('/api/v1/students', { headers });
+}
+
+export async function fetchUnits(headers) {
+  return await fetch('/api/v1/units', { headers });
+}
+
+export async function fetchUnitDetail(unitId, headers) {
+  return await fetch('/api/v1/units/' + unitId, { headers });
+}
+
+export async function fetchMessages(unitId, headers) {
+  return await fetch('/api/v1/units/' + unitId + '/messages', { headers });
+}
+
+export async function sendMessage(unitId, content, headers) {
+  return await fetch('/api/v1/units/' + unitId + '/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify({ content })
+  });
+}
+
+export async function deliverResume(unitId, payload, headers) {
+  return await fetch('/api/v1/units/' + unitId + '/deliveries', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function fetchUnitDeliveries(unitId, headers) {
+  return await fetch('/api/v1/units/' + unitId + '/deliveries', { headers });
+}
+
+export async function downloadDeliveredResume(deliveryId, headers) {
+  return await fetch('/api/v1/deliveries/' + deliveryId + '/resume/download', { headers });
+}
+
+export async function previewDeliveredResume(deliveryId, headers) {
+  return await fetch('/api/v1/deliveries/' + deliveryId + '/resume/preview', { headers });
+}
+
+export async function fetchJobs(all, headers) {
+  return await fetch('/api/v1/jobs?all=' + (all ? 'true' : 'false'), { headers });
+}
+
+export async function fetchMyJobs(headers) {
+  return await fetch('/api/v1/jobs/mine', { headers });
+}
+
+export async function createJob(payload, headers) {
+  return await fetch('/api/v1/jobs', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function deleteJob(jobId, headers) {
+  return await fetch('/api/v1/jobs/' + jobId, {
+    method: 'DELETE',
+    headers
+  });
+}
+
+export async function fetchJobRecommendations(limit, headers) {
+  return await fetch('/api/v1/jobs/recommendations?limit=' + limit, { headers });
+}
+
+export async function fetchMyJobPreference(headers) {
+  return await fetch('/api/v1/job-preference/me', { headers });
+}
+
+export async function updateMyJobPreference(payload, headers) {
+  return await fetch('/api/v1/job-preference/me', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function fetchUsers(page, size, headers) {
+  return await fetch('/api/v1/admin/users?page=' + page + '&size=' + size, { headers });
+}
+
+export async function createUser(payload, headers) {
+  return await fetch('/api/v1/admin/users', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function deleteUser(personId, headers) {
+  return await fetch('/api/v1/admin/users/' + personId, {
+    method: 'DELETE',
+    headers
+  });
+}
+
+export async function deleteMyAccount(headers) {
+  return await fetch('/api/v1/profile/me', {
+    method: 'DELETE',
+    headers
+  });
+}
+
+export async function deleteUnit(unitId, headers) {
+  return await fetch('/api/v1/units/' + unitId, {
+    method: 'DELETE',
+    headers
+  });
+}
