@@ -121,8 +121,13 @@ public class OperationAuditAdminController {
                 .map(OperationAudit::getOperatorPersonId)
                 .filter(id -> id != null && id > 0)
                 .collect(Collectors.toSet());
-        Map<Integer, String> nameMap = personService.listByIds(operatorIds).stream()
-                .collect(Collectors.toMap(Person::getPersonId, Person::getName, (a, b) -> a));
+        Map<Integer, String> nameMap;
+        if (operatorIds.isEmpty()) {
+            nameMap = Map.of();
+        } else {
+            nameMap = personService.listByIds(operatorIds).stream()
+                    .collect(Collectors.toMap(Person::getPersonId, Person::getName, (a, b) -> a));
+        }
 
         List<OperationAuditResponse> records = paged.stream()
                 .map(a -> OperationAuditResponse.from(a, nameMap.get(a.getOperatorPersonId())))

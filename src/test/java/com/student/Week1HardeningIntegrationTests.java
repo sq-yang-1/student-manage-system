@@ -703,6 +703,20 @@ class Week1HardeningIntegrationTests {
     }
 
     @Test
+    void operation_audit_list_returns_empty_page_without_error() throws Exception {
+        when(operationAuditService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/admin/audits")
+                        .with(auth(1, PersonStyle.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.records.length()").value(0));
+
+        verify(personService, never()).listByIds(any());
+    }
+
+    @Test
     void unit_list_supports_pagination_headers() throws Exception {
         Unit u1 = unit(10, 300);
         Unit u2 = unit(11, 301);
