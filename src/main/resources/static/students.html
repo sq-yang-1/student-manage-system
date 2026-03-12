@@ -48,10 +48,22 @@
     <div v-if="Number(currentUser.style) === 3" class="panel">
       <div class="split-header">
         <div class="panel-title mb-0">讨论会话</div>
-        <button @click="loadCompanyConversations" :disabled="loading" class="mini-btn">刷新会话</button>
+        <div>
+          <button @click="loadCompanyConversations" :disabled="loading" class="mini-btn">搜索/刷新</button>
+          <button @click="markAllCompanyConversationsRead" :disabled="loading" class="mini-btn">全部标记已读</button>
+        </div>
       </div>
       <div class="form-stack">
-        <input v-model.trim="companyConversationKeyword" class="control" placeholder="搜索学生ID / 姓名 / 最近消息" />
+        <input
+          v-model.trim="companyConversationKeyword"
+          class="control"
+          placeholder="搜索学生ID / 姓名 / 最近消息"
+          @keydown.enter.prevent="loadCompanyConversations"
+        />
+        <label>
+          <input type="checkbox" v-model="companyConversationUnreadOnly" @change="loadCompanyConversations" />
+          仅看有未读
+        </label>
       </div>
       <table v-if="filteredCompanyConversations.length" class="table-compact">
         <thead>

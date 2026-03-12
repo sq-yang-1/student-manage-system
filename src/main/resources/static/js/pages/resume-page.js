@@ -1,25 +1,25 @@
 import {clearAuth, ensureAuthed, getAuthHeader, redirectToLogin} from '../common/auth.js';
 import {handleUnauthorized, readErrorText} from '../common/http.js';
 import {
-    ackInterview,
-    createInterview as apiCreateInterview,
-    downloadDeliveredResume as apiDownloadDeliveredResume,
-    downloadResume as apiDownloadResume,
-    fetchDeliveryInterviews,
-    fetchDeliveryStatusHistory,
-    fetchMyDeliveries,
-    fetchMyInterviews,
-    fetchNotifications,
-    fetchNotificationUnreadCount,
-    fetchProfile,
-    fetchResumes,
-    fetchStuInfo,
-    fetchUnitDeliveries,
-    previewDeliveredResume as apiPreviewDeliveredResume,
-    readAllNotifications,
-    readNotification,
-    updateDeliveryStatus as apiUpdateDeliveryStatus,
-    uploadResume as apiUploadResume
+  ackInterview,
+  createInterview as apiCreateInterview,
+  downloadDeliveredResume as apiDownloadDeliveredResume,
+  downloadResume as apiDownloadResume,
+  fetchDeliveryInterviews,
+  fetchDeliveryStatusHistory,
+  fetchMyDeliveries,
+  fetchMyInterviews,
+  fetchNotifications,
+  fetchNotificationUnreadCount,
+  fetchProfile,
+  fetchResumes,
+  fetchStuInfo,
+  fetchUnitDeliveries,
+  previewDeliveredResume as apiPreviewDeliveredResume,
+  readAllNotifications,
+  readNotification,
+  updateDeliveryStatus as apiUpdateDeliveryStatus,
+  uploadResume as apiUploadResume
 } from '../students/api.js';
 
 const { createApp } = window.Vue;
@@ -41,6 +41,7 @@ createApp({
       resumeOk: '',
       companyUnitId: null,
       companyDeliveries: [],
+      companyDeliveryStatusFilter: '',
       statusHistoryByDelivery: {},
       interviewsByDelivery: {},
       companyStatusDrafts: {},
@@ -287,7 +288,8 @@ createApp({
         }
 
         this.companyUnitId = unitId;
-        const resp = await fetchUnitDeliveries(unitId, getAuthHeader());
+        const status = this.companyDeliveryStatusFilter === '' ? null : Number(this.companyDeliveryStatusFilter);
+        const resp = await fetchUnitDeliveries(unitId, getAuthHeader(), status);
         if (handleUnauthorized(resp)) return;
         if (!resp.ok) {
           const text = await readErrorText(resp);

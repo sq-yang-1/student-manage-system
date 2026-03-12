@@ -259,7 +259,8 @@ public class ResumeDeliveryController {
     @GetMapping("/units/{unitId}/deliveries")
     public List<DeliveryResponse> listByUnit(
             @AuthenticationPrincipal PersonPrincipal principal,
-            @PathVariable("unitId") Integer unitId
+            @PathVariable("unitId") Integer unitId,
+            @RequestParam(value = "status", required = false) Integer status
     ) {
         Unit unit = accessGuardService.requireUnit(unitId, "企业不存在");
 
@@ -267,9 +268,17 @@ public class ResumeDeliveryController {
         Integer style = principal.getPerson().getStyle();
         accessGuardService.requireAdminOrUnitOwner(style, personId, unit, "仅管理员或企业所属账号可查看投递记录");
 
-        return resumeDeliveryService.list(new LambdaQueryWrapper<ResumeDelivery>()
-                        .eq(ResumeDelivery::getUnitId, unitId)
-                        .orderByDesc(ResumeDelivery::getCreatedAt))
+        LambdaQueryWrapper<ResumeDelivery> wrapper = new LambdaQueryWrapper<ResumeDelivery>()
+                .eq(ResumeDelivery::getUnitId, unitId)
+                .orderByDesc(ResumeDelivery::getCreatedAt);
+        if (status != null) {
+            if (!ResumeDeliveryStatus.isValid(status)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "投递状态不合法");
+            }
+            wrapper.eq(ResumeDelivery::getStatus, status);
+        }
+
+        return resumeDeliveryService.list(wrapper)
                 .stream()
                 .map(d -> {
                     Files f = filesService.getById(d.getFileId());

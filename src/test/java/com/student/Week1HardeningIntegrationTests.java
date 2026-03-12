@@ -212,6 +212,34 @@ class Week1HardeningIntegrationTests {
     }
 
     @Test
+    void message_batch_read_requires_owner_or_admin() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员或单位所属企业可批量已读"))
+                .when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(301), eq(unit), any());
+
+        mockMvc.perform(patch("/api/v1/units/10/conversations/read-batch")
+                        .with(auth(301, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"studentIds\":[101,102]}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void message_batch_read_success_returns_no_content() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(300), eq(unit), any());
+
+        mockMvc.perform(patch("/api/v1/units/10/conversations/read-batch")
+                        .with(auth(300, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"studentIds\":[101]}"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void delivery_create_student_only() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可投递简历"))
                 .when(accessGuardService).requireStudentRole(eq(PersonStyle.COMPANY), any());
@@ -249,6 +277,19 @@ class Week1HardeningIntegrationTests {
                         .with(auth(301, PersonStyle.COMPANY)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_list_by_unit_rejects_invalid_status_filter() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(300), eq(unit), any());
+
+        mockMvc.perform(get("/api/v1/units/10/deliveries")
+                        .param("status", "99")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
     }
 
     @Test

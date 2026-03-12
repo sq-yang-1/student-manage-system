@@ -14,14 +14,13 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -79,6 +78,9 @@ public class MessageController {
     ) {
     }
 
+    public record BatchReadRequest(List<Integer> studentIds) {
+    }
+
     @GetMapping("/units/{unitId}/messages")
     public List<MessageResponse> listByUnit(
             @AuthenticationPrincipal PersonPrincipal principal,
@@ -130,7 +132,9 @@ public class MessageController {
     @GetMapping("/units/{unitId}/conversations")
     public List<ConversationResponse> listConversations(
             @AuthenticationPrincipal PersonPrincipal principal,
-            @PathVariable("unitId") Integer unitId
+            @PathVariable("unitId") Integer unitId,
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "unreadOnly", required = false, defaultValue = "false") boolean unreadOnly
     ) {
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
@@ -182,7 +186,54 @@ public class MessageController {
             if (tb == null) return -1;
             return tb.compareTo(ta);
         });
-        return res;
+        String kw = keyword == null ? "" : keyword.trim().toLowerCase();
+        return res.stream()
+                .filter(c -> {
+                    if (!unreadOnly) {
+                        return true;
+                    }
+                    return c.unreadCount() != null && c.unreadCount() > 0;
+                })
+                .filter(c -> {
+                    if (!StringUtils.hasText(kw)) {
+                        return true;
+                    }
+                    String sid = String.valueOf(c.studentId() == null ? "" : c.studentId());
+                    String name = c.studentName() == null ? "" : c.studentName().toLowerCase();
+                    String last = c.lastMessage() == null ? "" : c.lastMessage().toLowerCase();
+                    return sid.contains(kw) || name.contains(kw) || last.contains(kw);
+                })
+                .toList();
+    }
+
+    @PatchMapping("/units/{unitId}/conversations/read-batch")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void batchMarkRead(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @PathVariable("unitId") Integer unitId,
+            @RequestBody(required = false) BatchReadRequest req
+    ) {
+        Integer personId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+
+        Unit unit = accessGuardService.requireUnit(unitId, "单位不存在");
+        accessGuardService.requireAdminOrUnitOwner(style, personId, unit, "仅管理员或单位所属企业可批量已读");
+
+        LambdaUpdateWrapper<StudentUnitMessage> wrapper = new LambdaUpdateWrapper<StudentUnitMessage>()
+                .set(StudentUnitMessage::getIsRead, 1)
+                .eq(StudentUnitMessage::getUnitId, unitId)
+                .eq(StudentUnitMessage::getFromRole, 1)
+                .eq(StudentUnitMessage::getIsRead, 0);
+
+        if (req != null && req.studentIds() != null && !req.studentIds().isEmpty()) {
+            Set<Integer> ids = req.studentIds().stream()
+                    .filter(id -> id != null && id > 0)
+                    .collect(Collectors.toSet());
+            if (!ids.isEmpty()) {
+                wrapper.in(StudentUnitMessage::getStudentId, ids);
+            }
+        }
+        messageService.update(wrapper);
     }
 
     @PostMapping("/units/{unitId}/messages")

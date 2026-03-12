@@ -57,8 +57,28 @@ export async function sendMessage(unitId, content, headers, studentId = null) {
   });
 }
 
-export async function fetchConversations(unitId, headers) {
-  return await fetch('/api/v1/units/' + unitId + '/conversations', { headers });
+export async function fetchConversations(unitId, headers, keyword = '', unreadOnly = false) {
+  const qs = new URLSearchParams();
+  if (keyword && String(keyword).trim()) {
+    qs.set('keyword', String(keyword).trim());
+  }
+  if (unreadOnly) {
+    qs.set('unreadOnly', 'true');
+  }
+  const suffix = qs.toString() ? ('?' + qs.toString()) : '';
+  return await fetch('/api/v1/units/' + unitId + '/conversations' + suffix, { headers });
+}
+
+export async function batchReadConversations(unitId, studentIds, headers) {
+  const payload = Array.isArray(studentIds) && studentIds.length ? { studentIds } : {};
+  return await fetch('/api/v1/units/' + unitId + '/conversations/read-batch', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify(payload)
+  });
 }
 
 export async function deliverResume(unitId, payload, headers) {
@@ -72,8 +92,13 @@ export async function deliverResume(unitId, payload, headers) {
   });
 }
 
-export async function fetchUnitDeliveries(unitId, headers) {
-  return await fetch('/api/v1/units/' + unitId + '/deliveries', { headers });
+export async function fetchUnitDeliveries(unitId, headers, status = null) {
+  const qs = new URLSearchParams();
+  if (status !== null && status !== undefined && status !== '') {
+    qs.set('status', String(status));
+  }
+  const suffix = qs.toString() ? ('?' + qs.toString()) : '';
+  return await fetch('/api/v1/units/' + unitId + '/deliveries' + suffix, { headers });
 }
 
 export async function fetchMyDeliveries(headers) {

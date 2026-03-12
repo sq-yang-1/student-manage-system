@@ -180,7 +180,17 @@
   <div v-else-if="Number(currentUser.style) === 3" class="panel">
     <div class="split-header">
       <div class="panel-title mb-0">本企业收到的简历投递</div>
-      <button @click="loadCompanyDeliveries" :disabled="loading">刷新</button>
+      <div>
+        <select v-model="companyDeliveryStatusFilter" :disabled="loading">
+          <option value="">全部状态</option>
+          <option value="0">投递中</option>
+          <option value="1">已查看</option>
+          <option value="2">面试中</option>
+          <option value="3">已录用</option>
+          <option value="4">已淘汰</option>
+        </select>
+        <button @click="loadCompanyDeliveries" :disabled="loading">按状态筛选</button>
+      </div>
     </div>
     <table v-if="companyDeliveries.length" class="table-compact">
       <thead>

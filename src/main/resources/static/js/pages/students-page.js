@@ -1,16 +1,17 @@
 import {clearAuth, ensureAuthed, getAuthHeader, redirectToLogin} from '../common/auth.js';
 import {handleUnauthorized, readErrorText} from '../common/http.js';
 import {
-    deleteUser as apiDeleteUser,
-    deliverResume as apiDeliverResume,
-    fetchConversations,
-    fetchMessages,
-    fetchProfile,
-    fetchResumes,
-    fetchStudents,
-    fetchUnitDetail,
-    fetchUnits,
-    sendMessage as apiSendMessage
+  batchReadConversations,
+  deleteUser as apiDeleteUser,
+  deliverResume as apiDeliverResume,
+  fetchConversations,
+  fetchMessages,
+  fetchProfile,
+  fetchResumes,
+  fetchStudents,
+  fetchUnitDetail,
+  fetchUnits,
+  sendMessage as apiSendMessage
 } from '../students/api.js';
 
 const { createApp } = window.Vue;
@@ -41,6 +42,7 @@ createApp({
       companyNewMessage: '',
       companyConversations: [],
       companyConversationKeyword: '',
+      companyConversationUnreadOnly: false,
       companyPollTimer: null,
       companyVisibilityHandler: null,
       pendingUnitId: null,
@@ -81,14 +83,7 @@ createApp({
       return list;
     },
     filteredCompanyConversations() {
-      const kw = (this.companyConversationKeyword || '').trim().toLowerCase();
-      if (!kw) return this.sortedCompanyConversations;
-      return this.sortedCompanyConversations.filter(c => {
-        const idText = String(c.studentId || '');
-        const nameText = String(c.studentName || '').toLowerCase();
-        const lastText = String(c.lastMessage || '').toLowerCase();
-        return idText.includes(kw) || nameText.includes(kw) || lastText.includes(kw);
-      });
+      return this.sortedCompanyConversations;
     }
   },
   methods: {
@@ -275,12 +270,45 @@ createApp({
         return;
       }
       try {
-        const resp = await fetchConversations(this.companyUnitId, getAuthHeader());
+        const resp = await fetchConversations(
+          this.companyUnitId,
+          getAuthHeader(),
+          this.companyConversationKeyword,
+          this.companyConversationUnreadOnly
+        );
         if (handleUnauthorized(resp)) return;
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         this.companyConversations = await resp.json();
       } catch (e) {
         this.companyConversations = [];
+      }
+    },
+    async markAllCompanyConversationsRead() {
+      if (!ensureAuthed()) return;
+      if (!this.companyUnitId) {
+        await this.loadCompanyUnitId();
+      }
+      if (!this.companyUnitId) {
+        this.error = '当前企业账号未绑定单位，无法批量已读';
+        return;
+      }
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await batchReadConversations(this.companyUnitId, [], getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok && resp.status !== 204) {
+          const text = await readErrorText(resp);
+          throw new Error('批量已读失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        await this.loadCompanyConversations();
+        if (this.selectedStudent) {
+          await this.loadCompanyMessages();
+        }
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
       }
     },
     openDiscussionByConversation(conversation) {
