@@ -136,6 +136,11 @@
       </tr>
       </tbody>
     </table>
+    <div v-if="students.length || studentTotal > 0" class="align-right">
+      <span>第 {{ studentPage }} 页</span>
+      <button @click="prevStudentPage" :disabled="loading || studentPage <= 1" class="mini-btn">上一页</button>
+      <button @click="nextStudentPage" :disabled="loading || !studentHasNext" class="mini-btn">下一页</button>
+    </div>
     <div v-else class="empty">目前还没有学生数据。</div>
 
     <div v-if="Number(currentUser.style) === 3 && selectedStudent" class="detail-card">
@@ -190,6 +195,11 @@
       </tr>
       </tbody>
     </table>
+    <div v-if="units.length || unitTotal > 0" class="align-right">
+      <span>第 {{ unitPage }} 页</span>
+      <button @click="prevUnitPage" :disabled="loading || unitPage <= 1" class="mini-btn">上一页</button>
+      <button @click="nextUnitPage" :disabled="loading || !unitHasNext" class="mini-btn">下一页</button>
+    </div>
     <div v-else class="empty">目前还没有企业数据。</div>
 
     <div v-if="selectedUnit" class="detail-card">

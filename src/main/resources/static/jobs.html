@@ -208,6 +208,11 @@
         </tr>
         </tbody>
       </table>
+      <div v-if="jobs.length || jobTotal > 0" class="align-right">
+        <span>第 {{ jobPage }} 页</span>
+        <button @click="prevJobPage" :disabled="loading || jobPage <= 1" class="mini-btn">上一页</button>
+        <button @click="nextJobPage" :disabled="loading || !jobHasNext" class="mini-btn">下一页</button>
+      </div>
       <div v-else class="empty">暂无岗位数据。</div>
     </div>
   </div>

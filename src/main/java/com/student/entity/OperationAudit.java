@@ -33,6 +33,15 @@ public class OperationAudit {
     @TableField("Detail")
     private String detail;
 
+    @TableField("RequestURI")
+    private String requestUri;
+
+    @TableField("ClientIP")
+    private String clientIp;
+
+    @TableField("TraceID")
+    private String traceId;
+
     @TableField("CreatedAt")
     private LocalDateTime createdAt;
 }

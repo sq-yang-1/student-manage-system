@@ -38,6 +38,10 @@ createApp({
       recommendations: [],
       recommendationReport: null,
       jobs: [],
+      jobPage: 1,
+      jobSize: 20,
+      jobTotal: 0,
+      jobHasNext: false,
       jobForm: {
         unitId: null,
         title: '',
@@ -207,20 +211,34 @@ createApp({
       try {
         const style = Number(this.currentUser.style);
         const resp = style === 2
-          ? await fetchJobs(true, getAuthHeader())
-          : await fetchMyJobs(getAuthHeader());
+          ? await fetchJobs(true, getAuthHeader(), this.jobPage, this.jobSize)
+          : await fetchMyJobs(getAuthHeader(), this.jobPage, this.jobSize);
         if (handleUnauthorized(resp)) return;
         if (!resp.ok) {
           const text = await readErrorText(resp);
           throw new Error('加载岗位失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
         }
         this.jobs = await resp.json();
+        this.jobTotal = Number(resp.headers.get('X-Total-Count') || this.jobs.length || 0);
+        this.jobHasNext = String(resp.headers.get('X-Has-Next') || 'false') === 'true';
       } catch (e) {
         this.error = e.message || '未知错误';
         this.jobs = [];
+        this.jobTotal = 0;
+        this.jobHasNext = false;
       } finally {
         this.loading = false;
       }
+    },
+    async prevJobPage() {
+      if (this.jobPage <= 1) return;
+      this.jobPage -= 1;
+      await this.loadMyJobs();
+    },
+    async nextJobPage() {
+      if (!this.jobHasNext) return;
+      this.jobPage += 1;
+      await this.loadMyJobs();
     },
     async createJob() {
       if (!ensureAuthed()) return;

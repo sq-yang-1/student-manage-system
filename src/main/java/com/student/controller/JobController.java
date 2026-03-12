@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.student.entity.*;
 import com.student.security.PersonPrincipal;
 import com.student.service.*;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
@@ -131,33 +132,47 @@ public class JobController {
 
     @GetMapping
     public List<JobPostResponse> list(
-            @RequestParam(value = "all", required = false, defaultValue = "false") boolean all
+            @RequestParam(value = "all", required = false, defaultValue = "false") boolean all,
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "size", required = false, defaultValue = "20") Integer size,
+            HttpServletResponse response
     ) {
         LambdaQueryWrapper<JobPost> wrapper = new LambdaQueryWrapper<>();
         if (!all) {
             wrapper.eq(JobPost::getStatus, 1);
         }
         wrapper.orderByDesc(JobPost::getCreatedAt);
-        return jobPostService.list(wrapper).stream().map(job -> {
+        List<JobPost> allJobs = jobPostService.list(wrapper);
+        List<JobPost> paged = paginate(allJobs, page, size);
+        writePageHeaders(response, allJobs.size(), page, size);
+        return paged.stream().map(job -> {
             Unit unit = unitService.getById(job.getUnitId());
             return JobPostResponse.from(job, unit);
         }).toList();
     }
 
     @GetMapping("/mine")
-    public List<JobPostResponse> myJobs(@AuthenticationPrincipal PersonPrincipal principal) {
+    public List<JobPostResponse> myJobs(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "size", required = false, defaultValue = "20") Integer size,
+            HttpServletResponse response
+    ) {
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
         accessGuardService.requireCompanyOrAdmin(style, "仅企业或管理员可查看企业岗位");
 
         if (style == PersonStyle.ADMIN) {
-            return list(true);
+            return list(true, page, size, response);
         }
 
         Unit unit = accessGuardService.requireOwnedUnit(personId, "当前企业账号未绑定单位信息");
-        return jobPostService.list(new LambdaQueryWrapper<JobPost>()
-                        .eq(JobPost::getUnitId, unit.getUnitId())
-                        .orderByDesc(JobPost::getCreatedAt))
+        List<JobPost> allJobs = jobPostService.list(new LambdaQueryWrapper<JobPost>()
+                .eq(JobPost::getUnitId, unit.getUnitId())
+                .orderByDesc(JobPost::getCreatedAt));
+        List<JobPost> paged = paginate(allJobs, page, size);
+        writePageHeaders(response, allJobs.size(), page, size);
+        return paged
                 .stream()
                 .map(j -> JobPostResponse.from(j, unit))
                 .toList();
@@ -574,5 +589,33 @@ public class JobController {
 
     private static double round2(double value) {
         return Math.round(value * 10000D) / 100D;
+    }
+
+    private <T> List<T> paginate(List<T> source, Integer page, Integer size) {
+        if (source == null || source.isEmpty()) {
+            return List.of();
+        }
+        int safePage = page == null ? 1 : Math.max(1, page);
+        int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 500));
+        int from = (safePage - 1) * safeSize;
+        if (from >= source.size()) {
+            return List.of();
+        }
+        int to = Math.min(source.size(), from + safeSize);
+        return source.subList(from, to);
+    }
+
+    private void writePageHeaders(HttpServletResponse response, int total, Integer page, Integer size) {
+        if (response == null) {
+            return;
+        }
+        int safePage = page == null ? 1 : Math.max(1, page);
+        int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 500));
+        int from = (safePage - 1) * safeSize;
+        boolean hasNext = from + safeSize < total;
+        response.setHeader("X-Total-Count", String.valueOf(total));
+        response.setHeader("X-Page", String.valueOf(safePage));
+        response.setHeader("X-Size", String.valueOf(safeSize));
+        response.setHeader("X-Has-Next", String.valueOf(hasNext));
     }
 }

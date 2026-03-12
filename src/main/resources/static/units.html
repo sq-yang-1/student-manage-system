@@ -103,6 +103,9 @@
           <th class="w-140">动作</th>
           <th class="w-120">目标</th>
           <th>详情</th>
+          <th class="w-140">请求URI</th>
+          <th class="w-120">客户端IP</th>
+          <th class="w-120">traceId</th>
           <th class="w-180">时间</th>
         </tr>
         </thead>
@@ -113,6 +116,9 @@
           <td>{{ a.action }}</td>
           <td>{{ a.targetType }}#{{ a.targetId || '-' }}</td>
           <td>{{ a.detail || '-' }}</td>
+          <td>{{ a.requestUri || '-' }}</td>
+          <td>{{ a.clientIp || '-' }}</td>
+          <td>{{ a.traceId || '-' }}</td>
           <td>{{ a.createdAt || '-' }}</td>
         </tr>
         </tbody>

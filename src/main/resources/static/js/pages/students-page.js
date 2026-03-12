@@ -26,7 +26,15 @@ createApp({
         style: ''
       },
       students: [],
+      studentPage: 1,
+      studentSize: 20,
+      studentTotal: 0,
+      studentHasNext: false,
       units: [],
+      unitPage: 1,
+      unitSize: 20,
+      unitTotal: 0,
+      unitHasNext: false,
       selectedUnit: null,
       messages: [],
       newMessage: '',
@@ -157,15 +165,19 @@ createApp({
         const style = Number(this.currentUser.style);
         const shouldLoadUnits = style === 1;
         const resp = shouldLoadUnits
-          ? await fetchUnits(getAuthHeader())
-          : await fetchStudents(getAuthHeader());
+          ? await fetchUnits(getAuthHeader(), this.unitPage, this.unitSize)
+          : await fetchStudents(getAuthHeader(), this.studentPage, this.studentSize);
 
         if (handleUnauthorized(resp)) return;
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
 
         const data = await resp.json();
         if (shouldLoadUnits) {
+          this.unitTotal = Number(resp.headers.get('X-Total-Count') || data.length || 0);
+          this.unitHasNext = String(resp.headers.get('X-Has-Next') || 'false') === 'true';
           this.units = data;
+          this.studentTotal = 0;
+          this.studentHasNext = false;
           this.students = [];
           this.selectedUnit = null;
           this.messages = [];
@@ -179,7 +191,11 @@ createApp({
           this.companyConversations = [];
           await this.openPendingUnitIfAny();
         } else {
+          this.studentTotal = Number(resp.headers.get('X-Total-Count') || data.length || 0);
+          this.studentHasNext = String(resp.headers.get('X-Has-Next') || 'false') === 'true';
           this.students = data;
+          this.unitTotal = 0;
+          this.unitHasNext = false;
           this.units = [];
           this.selectedUnit = null;
           this.messages = [];
@@ -197,6 +213,10 @@ createApp({
         }
       } catch (e) {
         this.error = e.message || '未知错误';
+        this.studentTotal = 0;
+        this.studentHasNext = false;
+        this.unitTotal = 0;
+        this.unitHasNext = false;
         this.students = [];
         this.units = [];
         this.selectedUnit = null;
@@ -207,10 +227,31 @@ createApp({
     },
     async openPendingUnitIfAny() {
       if (Number(this.currentUser.style) !== 1) return;
-      if (!this.pendingUnitId || !Array.isArray(this.units) || !this.units.length) return;
-      const unit = this.units.find(u => Number(u.unitId) === Number(this.pendingUnitId));
-      if (!unit) return;
-      await this.loadUnitDetail(unit);
+      if (!this.pendingUnitId) return;
+      const unit = Array.isArray(this.units)
+        ? this.units.find(u => Number(u.unitId) === Number(this.pendingUnitId))
+        : null;
+      await this.loadUnitDetail(unit || { unitId: this.pendingUnitId });
+    },
+    async prevUnitPage() {
+      if (this.unitPage <= 1) return;
+      this.unitPage -= 1;
+      await this.loadMain();
+    },
+    async nextUnitPage() {
+      if (!this.unitHasNext) return;
+      this.unitPage += 1;
+      await this.loadMain();
+    },
+    async prevStudentPage() {
+      if (this.studentPage <= 1) return;
+      this.studentPage -= 1;
+      await this.loadMain();
+    },
+    async nextStudentPage() {
+      if (!this.studentHasNext) return;
+      this.studentPage += 1;
+      await this.loadMain();
     },
     async loadUnitDetail(unit) {
       if (!ensureAuthed()) return;

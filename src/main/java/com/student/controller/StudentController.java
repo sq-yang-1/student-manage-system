@@ -6,11 +6,14 @@ import com.student.entity.StuInfo;
 import com.student.service.PersonService;
 import com.student.service.StuInfoService;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Comparator;
 import java.util.List;
 
 
@@ -54,9 +57,17 @@ public class StudentController {
     }
 
     @GetMapping
-    public List<StudentInfoResponse> listStudents() {
+    public List<StudentInfoResponse> listStudents(
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "size", required = false, defaultValue = "20") Integer size,
+            HttpServletResponse response
+    ) {
         // 获取所有学生用户（style=1表示普通用户/学生）
-        List<Person> persons = personService.listByStyle(PersonStyle.STUDENT);
+        List<Person> all = personService.listByStyle(PersonStyle.STUDENT).stream()
+                .sorted(Comparator.comparing(Person::getPersonId, Comparator.nullsLast(Integer::compareTo)).reversed())
+                .toList();
+        List<Person> persons = paginate(all, page, size);
+        writePageHeaders(response, all.size(), page, size);
 
         return persons.stream()
                 .map(person -> {
@@ -67,4 +78,31 @@ public class StudentController {
                 .toList();
     }
 
+    private <T> List<T> paginate(List<T> source, Integer page, Integer size) {
+        if (source == null || source.isEmpty()) {
+            return List.of();
+        }
+        int safePage = page == null ? 1 : Math.max(1, page);
+        int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 500));
+        int from = (safePage - 1) * safeSize;
+        if (from >= source.size()) {
+            return List.of();
+        }
+        int to = Math.min(source.size(), from + safeSize);
+        return source.subList(from, to);
+    }
+
+    private void writePageHeaders(HttpServletResponse response, int total, Integer page, Integer size) {
+        if (response == null) {
+            return;
+        }
+        int safePage = page == null ? 1 : Math.max(1, page);
+        int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 500));
+        int from = (safePage - 1) * safeSize;
+        boolean hasNext = from + safeSize < total;
+        response.setHeader("X-Total-Count", String.valueOf(total));
+        response.setHeader("X-Page", String.valueOf(safePage));
+        response.setHeader("X-Size", String.valueOf(safeSize));
+        response.setHeader("X-Has-Next", String.valueOf(hasNext));
+    }
 }

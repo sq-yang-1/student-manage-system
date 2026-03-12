@@ -41,6 +41,9 @@ public class OperationAuditAdminController {
             String targetType,
             Integer targetId,
             String detail,
+            String requestUri,
+            String clientIp,
+            String traceId,
             LocalDateTime createdAt
     ) {
         public static OperationAuditResponse from(OperationAudit audit, String operatorName) {
@@ -53,6 +56,9 @@ public class OperationAuditAdminController {
                     audit.getTargetType(),
                     audit.getTargetId(),
                     audit.getDetail(),
+                    audit.getRequestUri(),
+                    audit.getClientIp(),
+                    audit.getTraceId(),
                     audit.getCreatedAt()
             );
         }

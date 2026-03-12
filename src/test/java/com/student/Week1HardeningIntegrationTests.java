@@ -703,6 +703,94 @@ class Week1HardeningIntegrationTests {
     }
 
     @Test
+    void unit_list_supports_pagination_headers() throws Exception {
+        Unit u1 = unit(10, 300);
+        Unit u2 = unit(11, 301);
+        when(unitService.list()).thenReturn(List.of(u1, u2));
+
+        mockMvc.perform(get("/api/v1/units")
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Has-Next", "true"))
+                .andExpect(header().string("X-Page", "1"))
+                .andExpect(header().string("X-Size", "1"))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void student_list_supports_pagination_headers() throws Exception {
+        Person s1 = new Person();
+        s1.setPersonId(101);
+        s1.setName("stu101");
+        Person s2 = new Person();
+        s2.setPersonId(102);
+        s2.setName("stu102");
+        when(personService.listByStyle(PersonStyle.STUDENT)).thenReturn(List.of(s1, s2));
+
+        mockMvc.perform(get("/api/v1/students")
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Has-Next", "true"))
+                .andExpect(header().string("X-Page", "1"))
+                .andExpect(header().string("X-Size", "1"))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void job_list_supports_pagination_headers() throws Exception {
+        when(jobPostService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class)))
+                .thenReturn(List.of(job(1, 10), job(2, 10)));
+        when(unitService.getById(10)).thenReturn(unit(10, 300));
+
+        mockMvc.perform(get("/api/v1/jobs")
+                        .param("all", "true")
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Has-Next", "true"))
+                .andExpect(header().string("X-Page", "1"))
+                .andExpect(header().string("X-Size", "1"))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void job_my_jobs_company_supports_pagination_headers() throws Exception {
+        doNothing().when(accessGuardService).requireCompanyOrAdmin(eq(PersonStyle.COMPANY), any());
+        when(accessGuardService.requireOwnedUnit(eq(300), any())).thenReturn(unit(10, 300));
+        when(jobPostService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class)))
+                .thenReturn(List.of(job(1, 10), job(2, 10)));
+
+        mockMvc.perform(get("/api/v1/jobs/mine")
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Has-Next", "true"))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void job_my_jobs_admin_supports_pagination_headers() throws Exception {
+        doNothing().when(accessGuardService).requireCompanyOrAdmin(eq(PersonStyle.ADMIN), any());
+        when(jobPostService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class)))
+                .thenReturn(List.of(job(1, 10), job(2, 10)));
+        when(unitService.getById(10)).thenReturn(unit(10, 300));
+
+        mockMvc.perform(get("/api/v1/jobs/mine")
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(auth(1, PersonStyle.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Has-Next", "true"))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
     void job_my_jobs_requires_company_or_admin() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅企业或管理员可查看企业岗位"))
                 .when(accessGuardService).requireCompanyOrAdmin(eq(PersonStyle.STUDENT), any());

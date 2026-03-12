@@ -25,12 +25,18 @@ export async function downloadResume(fileId, headers) {
   return await fetch('/api/v1/resume/' + fileId + '/download', { headers });
 }
 
-export async function fetchStudents(headers) {
-  return await fetch('/api/v1/students', { headers });
+export async function fetchStudents(headers, page = 1, size = 20) {
+  const qs = new URLSearchParams();
+  qs.set('page', String(page || 1));
+  qs.set('size', String(size || 20));
+  return await fetch('/api/v1/students?' + qs.toString(), { headers });
 }
 
-export async function fetchUnits(headers) {
-  return await fetch('/api/v1/units', { headers });
+export async function fetchUnits(headers, page = 1, size = 20) {
+  const qs = new URLSearchParams();
+  qs.set('page', String(page || 1));
+  qs.set('size', String(size || 20));
+  return await fetch('/api/v1/units?' + qs.toString(), { headers });
 }
 
 export async function fetchUnitDetail(unitId, headers) {
@@ -180,12 +186,19 @@ export async function previewDeliveredResume(deliveryId, headers) {
   return await fetch('/api/v1/deliveries/' + deliveryId + '/resume/preview', { headers });
 }
 
-export async function fetchJobs(all, headers) {
-  return await fetch('/api/v1/jobs?all=' + (all ? 'true' : 'false'), { headers });
+export async function fetchJobs(all, headers, page = 1, size = 20) {
+  const qs = new URLSearchParams();
+  qs.set('all', all ? 'true' : 'false');
+  qs.set('page', String(page || 1));
+  qs.set('size', String(size || 20));
+  return await fetch('/api/v1/jobs?' + qs.toString(), { headers });
 }
 
-export async function fetchMyJobs(headers) {
-  return await fetch('/api/v1/jobs/mine', { headers });
+export async function fetchMyJobs(headers, page = 1, size = 20) {
+  const qs = new URLSearchParams();
+  qs.set('page', String(page || 1));
+  qs.set('size', String(size || 20));
+  return await fetch('/api/v1/jobs/mine?' + qs.toString(), { headers });
 }
 
 export async function createJob(payload, headers) {
