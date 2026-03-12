@@ -658,6 +658,51 @@ class Week1HardeningIntegrationTests {
     }
 
     @Test
+    void operation_audit_list_requires_admin_role() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/audits")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void operation_audit_list_returns_paginated_records_for_admin() throws Exception {
+        OperationAudit a1 = new OperationAudit();
+        a1.setAuditId(1);
+        a1.setOperatorPersonId(1);
+        a1.setOperatorStyle(PersonStyle.ADMIN);
+        a1.setAction("DELETE_UNIT");
+        a1.setTargetType("Unit");
+        a1.setTargetId(10);
+        a1.setDetail("管理员删除单位");
+        a1.setCreatedAt(LocalDateTime.now());
+        OperationAudit a2 = new OperationAudit();
+        a2.setAuditId(2);
+        a2.setOperatorPersonId(1);
+        a2.setOperatorStyle(PersonStyle.ADMIN);
+        a2.setAction("DELETE_JOB");
+        a2.setTargetType("JobPost");
+        a2.setTargetId(20);
+        a2.setDetail("管理员删除岗位");
+        a2.setCreatedAt(LocalDateTime.now().minusMinutes(1));
+        when(operationAuditService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(a1, a2));
+
+        Person operator = new Person();
+        operator.setPersonId(1);
+        operator.setName("admin1");
+        when(personService.listByIds(any())).thenReturn(List.of(operator));
+
+        mockMvc.perform(get("/api/v1/admin/audits")
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(auth(1, PersonStyle.ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.records.length()").value(1));
+    }
+
+    @Test
     void job_my_jobs_requires_company_or_admin() throws Exception {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅企业或管理员可查看企业岗位"))
                 .when(accessGuardService).requireCompanyOrAdmin(eq(PersonStyle.STUDENT), any());

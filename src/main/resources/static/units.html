@@ -44,7 +44,7 @@
         <span v-else-if="loading">加载中...</span>
         <span v-else class="ok">就绪</span>
       </div>
-      <button @click="loadUnits" :disabled="loading">刷新</button>
+      <button @click="loadUnits();loadAudits()" :disabled="loading">刷新</button>
     </div>
 
     <table v-if="units.length">
@@ -74,6 +74,56 @@
       </tbody>
     </table>
     <div v-else class="empty">目前还没有企业数据。</div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">操作审计</div>
+        <div>
+          <button @click="applyAuditFilters" :disabled="loading" class="mini-btn">查询</button>
+          <button @click="loadAudits" :disabled="loading" class="mini-btn">刷新</button>
+        </div>
+      </div>
+      <div class="grid-two">
+        <input v-model.trim="auditFilter.action" class="control" placeholder="动作，如 DELETE_JOB" />
+        <input v-model.trim="auditFilter.targetType" class="control" placeholder="目标类型，如 Unit" />
+      </div>
+      <div class="grid-two mt-8">
+        <input v-model.trim="auditFilter.operatorId" class="control" placeholder="操作人ID" />
+        <input v-model="auditFilter.dateFrom" type="date" class="control" />
+      </div>
+      <div class="mt-8">
+        <input v-model="auditFilter.dateTo" type="date" class="control" />
+      </div>
+
+      <table v-if="audits.length" class="table-compact mt-8">
+        <thead>
+        <tr>
+          <th class="w-80">ID</th>
+          <th class="w-90">操作人</th>
+          <th class="w-140">动作</th>
+          <th class="w-120">目标</th>
+          <th>详情</th>
+          <th class="w-180">时间</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="a in audits" :key="a.auditId">
+          <td>{{ a.auditId }}</td>
+          <td>{{ a.operatorName || a.operatorPersonId }}</td>
+          <td>{{ a.action }}</td>
+          <td>{{ a.targetType }}#{{ a.targetId || '-' }}</td>
+          <td>{{ a.detail || '-' }}</td>
+          <td>{{ a.createdAt || '-' }}</td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty tight mt-8">暂无审计记录。</div>
+      <div class="align-right mt-8">
+        <span>第 {{ auditPage }} 页，共 {{ auditTotal }} 条</span>
+        <button @click="prevAuditPage" :disabled="loading || auditPage <= 1" class="mini-btn">上一页</button>
+        <button @click="nextAuditPage" :disabled="loading || !auditHasNext" class="mini-btn">下一页</button>
+      </div>
+    </div>
   </template>
 
   <div v-if="showUnitModal && selectedUnit" class="modal-overlay" @click="closeUnitModal">
