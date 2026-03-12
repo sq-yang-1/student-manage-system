@@ -4,10 +4,20 @@
     <meta charset="UTF-8" />
     <title>登录</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+        html, body {
+            margin: 0;
+            background-color: #dfeaff;
+            font-family: "Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;
+        }
+        [v-cloak] {
+            display: none;
+        }
+    </style>
     <link rel="stylesheet" href="/css/login.css" />
 </head>
 <body>
-<div id="app" class="card">
+<div id="app" class="card" v-cloak>
     <h1>{{ mode === 'login' ? '系统登录' : '用户注册' }}</h1>
     <p class="sub" v-if="mode === 'login'">使用 <code>Person.Name</code> 作为用户名、<code>Person.Password</code> 作为密码。</p>
     <p class="sub" v-else>

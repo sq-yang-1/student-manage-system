@@ -4,10 +4,20 @@
   <meta charset="UTF-8" />
   <title>列表</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html, body {
+      margin: 0;
+      background-color: #dfeaff;
+      font-family: "Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;
+    }
+    [v-cloak] {
+      display: none;
+    }
+  </style>
   <link rel="stylesheet" href="/css/students.css" />
 </head>
 <body>
-<div id="app" class="container">
+<div id="app" class="container" v-cloak>
   <div class="topbar">
     <div>
       <h1>学生管理系统</h1>
@@ -35,6 +45,42 @@
   </div>
 
   <div v-if="Number(currentUser.style) !== 1">
+    <div v-if="Number(currentUser.style) === 3" class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">讨论会话</div>
+        <button @click="loadCompanyConversations" :disabled="loading" class="mini-btn">刷新会话</button>
+      </div>
+      <div class="form-stack">
+        <input v-model.trim="companyConversationKeyword" class="control" placeholder="搜索学生ID / 姓名 / 最近消息" />
+      </div>
+      <table v-if="filteredCompanyConversations.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-90">学生ID</th>
+          <th class="w-120">学生</th>
+          <th>最近消息</th>
+          <th class="w-100">未读</th>
+          <th class="w-140">时间</th>
+          <th class="w-100">操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="c in filteredCompanyConversations" :key="c.studentId" :class="{ 'row-unread': Number(c.unreadCount || 0) > 0 }">
+          <td>{{ c.studentId }}</td>
+          <td>{{ c.studentName || '-' }}</td>
+          <td>{{ c.lastMessage || '-' }}</td>
+          <td>
+            <span v-if="Number(c.unreadCount || 0) > 0" class="dot-unread"></span>
+            <b>{{ c.unreadCount || 0 }}</b>
+          </td>
+          <td>{{ c.lastCreatedAt || '-' }}</td>
+          <td><button @click="openDiscussionByConversation(c)" :disabled="loading" class="mini-btn">进入讨论</button></td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty tight">暂无讨论会话或匹配结果。</div>
+    </div>
+
     <table v-if="students.length">
       <thead>
       <tr>
@@ -48,7 +94,7 @@
         <th class="w-120">学院</th>
         <th class="w-100">教师</th>
         <th>邮箱</th>
-        <th class="w-100" v-if="Number(currentUser.style) === 2">操作</th>
+        <th class="w-120" v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 3">操作</th>
       </tr>
       </thead>
       <tbody>
@@ -63,13 +109,41 @@
         <td>{{ s.col || '-' }}</td>
         <td>{{ s.teacher || '-' }}</td>
         <td>{{ s.mail || '-' }}</td>
-        <td v-if="Number(currentUser.style) === 2">
-          <button @click="deleteStudent(s)" :disabled="loading" class="danger-btn mini-btn">删除</button>
+        <td v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 3">
+          <button v-if="Number(currentUser.style) === 2" @click="deleteStudent(s)" :disabled="loading" class="danger-btn mini-btn">删除</button>
+          <button v-if="Number(currentUser.style) === 3" @click="openStudentDiscussion(s)" :disabled="loading" class="mini-btn">讨论</button>
+          <span v-if="Number(currentUser.style) === 3 && unreadCountByStudent(s.personId) > 0" class="badge-unread">
+            未读 {{ unreadCountByStudent(s.personId) }}
+          </span>
         </td>
       </tr>
       </tbody>
     </table>
     <div v-else class="empty">目前还没有学生数据。</div>
+
+    <div v-if="Number(currentUser.style) === 3 && selectedStudent" class="detail-card">
+      <div class="sub-title">与学生讨论：{{ selectedStudent.name || selectedStudent.username }}（ID={{ selectedStudent.personId }}）</div>
+      <textarea
+        v-model="companyNewMessage"
+        rows="3"
+        placeholder="输入要发送给该学生的内容，最多200字"
+        class="message-input"
+        @keydown="handleCompanyMessageKeydown"
+      ></textarea>
+      <div class="align-right">
+        <button @click="sendCompanyMessage" :disabled="loading || !companyNewMessage.trim()" class="btn-center">
+          {{ loading ? '发送中...' : '发送消息' }}
+        </button>
+      </div>
+      <div class="field-label">历史讨论：</div>
+      <div v-if="companyMessages.length" id="company-message-box" class="message-box">
+        <div v-for="m in companyMessages" :key="m.messageId" class="message-item">
+          <div><b>{{ messageSenderLabel(m) }}：</b>{{ m.content }}</div>
+          <div class="message-time">{{ m.createdAt }}</div>
+        </div>
+      </div>
+      <div v-else class="empty tight">暂无讨论记录，发送第一条消息开始互动。</div>
+    </div>
   </div>
 
   <div v-else>
@@ -143,7 +217,13 @@
 
       <div class="section-divider">
         <div class="sub-title">与该企业留言交流</div>
-        <textarea v-model="newMessage" rows="3" placeholder="给企业留言，最多200字" class="message-input"></textarea>
+        <textarea
+          v-model="newMessage"
+          rows="3"
+          placeholder="给企业留言，最多200字"
+          class="message-input"
+          @keydown="handleStudentMessageKeydown"
+        ></textarea>
         <div class="align-right">
           <button @click="sendMessage" :disabled="loading || !newMessage.trim()" class="btn-center">{{ loading ? '发送中...' : '发送留言' }}</button>
         </div>

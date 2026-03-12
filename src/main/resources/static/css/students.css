@@ -431,6 +431,48 @@
             color: #16a34a;
         }
 
+        .badge-unread {
+            display: inline-block;
+            margin-left: 6px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            color: #fff;
+            background: #ef4444;
+            line-height: 1.4;
+        }
+
+        .dot-unread {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ef4444;
+            margin-right: 6px;
+            box-shadow: 0 0 0 rgba(239, 68, 68, 0.7);
+            animation: unreadPulse 1.4s infinite;
+            vertical-align: middle;
+        }
+
+        .row-unread td {
+            background: #fff7f7;
+        }
+
+        @keyframes unreadPulse {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 8px rgba(239, 68, 68, 0);
+            }
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
         .pagination-row {
             margin-top: 18px;
             display: flex;

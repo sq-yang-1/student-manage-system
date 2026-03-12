@@ -3,7 +3,9 @@ import {handleUnauthorized, readErrorText} from '../common/http.js';
 import {
     deleteUser as apiDeleteUser,
     deliverResume as apiDeliverResume,
+    fetchConversations,
     fetchMessages,
+    fetchProfile,
     fetchResumes,
     fetchStudents,
     fetchUnitDetail,
@@ -32,14 +34,57 @@ createApp({
         fileId: '',
         note: ''
       },
-      deliveryOk: ''
+      deliveryOk: '',
+      companyUnitId: null,
+      selectedStudent: null,
+      companyMessages: [],
+      companyNewMessage: '',
+      companyConversations: [],
+      companyConversationKeyword: '',
+      companyPollTimer: null,
+      companyVisibilityHandler: null
     };
   },
   mounted() {
     if (!ensureAuthed()) return;
     this.currentUser.name = localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
+    if (Number(this.currentUser.style) === 3) {
+      this.loadCompanyUnitId();
+      this.bindVisibilityPolling();
+      this.startCompanyPolling();
+    }
     this.loadMain();
+  },
+  beforeUnmount() {
+    this.unbindVisibilityPolling();
+    this.stopCompanyPolling();
+  },
+  computed: {
+    sortedCompanyConversations() {
+      const list = Array.isArray(this.companyConversations)
+        ? [...this.companyConversations]
+        : [];
+      list.sort((a, b) => {
+        const unreadA = Number(a.unreadCount || 0);
+        const unreadB = Number(b.unreadCount || 0);
+        if (unreadA !== unreadB) return unreadB - unreadA;
+        const ta = a.lastCreatedAt ? new Date(a.lastCreatedAt).getTime() : 0;
+        const tb = b.lastCreatedAt ? new Date(b.lastCreatedAt).getTime() : 0;
+        return tb - ta;
+      });
+      return list;
+    },
+    filteredCompanyConversations() {
+      const kw = (this.companyConversationKeyword || '').trim().toLowerCase();
+      if (!kw) return this.sortedCompanyConversations;
+      return this.sortedCompanyConversations.filter(c => {
+        const idText = String(c.studentId || '');
+        const nameText = String(c.studentName || '').toLowerCase();
+        const lastText = String(c.lastMessage || '').toLowerCase();
+        return idText.includes(kw) || nameText.includes(kw) || lastText.includes(kw);
+      });
+    }
   },
   methods: {
     roleName(style) {
@@ -61,6 +106,44 @@ createApp({
     logout() {
       clearAuth();
       redirectToLogin();
+    },
+    startCompanyPolling() {
+      this.stopCompanyPolling();
+      this.companyPollTimer = window.setInterval(async () => {
+        if (Number(this.currentUser.style) !== 3) return;
+        if (document.visibilityState !== 'visible') return;
+        await this.loadCompanyConversations();
+        if (this.selectedStudent) {
+          await this.loadCompanyMessages();
+        }
+      }, 10000);
+    },
+    bindVisibilityPolling() {
+      this.unbindVisibilityPolling();
+      this.companyVisibilityHandler = () => {
+        if (document.visibilityState === 'visible') {
+          this.startCompanyPolling();
+          this.loadCompanyConversations();
+          if (this.selectedStudent) {
+            this.loadCompanyMessages();
+          }
+        } else {
+          this.stopCompanyPolling();
+        }
+      };
+      document.addEventListener('visibilitychange', this.companyVisibilityHandler);
+    },
+    unbindVisibilityPolling() {
+      if (this.companyVisibilityHandler) {
+        document.removeEventListener('visibilitychange', this.companyVisibilityHandler);
+        this.companyVisibilityHandler = null;
+      }
+    },
+    stopCompanyPolling() {
+      if (this.companyPollTimer) {
+        window.clearInterval(this.companyPollTimer);
+        this.companyPollTimer = null;
+      }
     },
     async loadMain() {
       if (!ensureAuthed()) return;
@@ -86,6 +169,10 @@ createApp({
           this.deliveryForm.fileId = '';
           this.deliveryForm.note = '';
           this.deliveryOk = '';
+          this.selectedStudent = null;
+          this.companyMessages = [];
+          this.companyNewMessage = '';
+          this.companyConversations = [];
         } else {
           this.students = data;
           this.units = [];
@@ -95,6 +182,13 @@ createApp({
           this.deliveryForm.fileId = '';
           this.deliveryForm.note = '';
           this.deliveryOk = '';
+          this.selectedStudent = null;
+          this.companyMessages = [];
+          this.companyNewMessage = '';
+          this.companyConversations = [];
+          if (style === 3) {
+            await this.loadCompanyConversations();
+          }
         }
       } catch (e) {
         this.error = e.message || '未知错误';
@@ -136,6 +230,139 @@ createApp({
       } catch (e) {
         this.error = e.message || '未知错误';
         this.messages = [];
+      }
+    },
+    async loadCompanyUnitId() {
+      if (!ensureAuthed()) return;
+      try {
+        const resp = await fetchProfile(getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const profile = await resp.json();
+        this.companyUnitId = profile && profile.unit ? profile.unit.unitId : null;
+      } catch (e) {
+        this.companyUnitId = null;
+      }
+    },
+    async openStudentDiscussion(student) {
+      if (!ensureAuthed()) return;
+      this.selectedStudent = student;
+      this.companyNewMessage = '';
+      this.error = '';
+      await this.loadCompanyMessages();
+      await this.loadCompanyConversations();
+    },
+    async loadCompanyConversations() {
+      if (!ensureAuthed()) return;
+      if (!this.companyUnitId) {
+        await this.loadCompanyUnitId();
+      }
+      if (!this.companyUnitId) {
+        this.companyConversations = [];
+        return;
+      }
+      try {
+        const resp = await fetchConversations(this.companyUnitId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        this.companyConversations = await resp.json();
+      } catch (e) {
+        this.companyConversations = [];
+      }
+    },
+    openDiscussionByConversation(conversation) {
+      const student = this.students.find(s => Number(s.personId) === Number(conversation.studentId));
+      if (student) {
+        this.openStudentDiscussion(student);
+        return;
+      }
+      this.openStudentDiscussion({
+        personId: conversation.studentId,
+        name: conversation.studentName,
+        username: conversation.studentName
+      });
+    },
+    unreadCountByStudent(studentId) {
+      const hit = this.companyConversations.find(c => Number(c.studentId) === Number(studentId));
+      return hit ? Number(hit.unreadCount || 0) : 0;
+    },
+    handleStudentMessageKeydown(e) {
+      // Enter sends message; Shift+Enter inserts newline.
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        this.sendMessage();
+      }
+    },
+    handleCompanyMessageKeydown(e) {
+      // Enter sends message; Shift+Enter inserts newline.
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        this.sendCompanyMessage();
+      }
+    },
+    async loadCompanyMessages() {
+      if (!ensureAuthed() || !this.selectedStudent) return;
+      if (!this.companyUnitId) {
+        await this.loadCompanyUnitId();
+      }
+      if (!this.companyUnitId) {
+        this.error = '当前企业账号未绑定单位，无法进入讨论区';
+        this.companyMessages = [];
+        return;
+      }
+      try {
+        const resp = await fetchMessages(
+          this.companyUnitId,
+          getAuthHeader(),
+          this.selectedStudent.personId
+        );
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        this.companyMessages = await resp.json();
+        this.scrollCompanyDiscussionToBottom();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+        this.companyMessages = [];
+      }
+    },
+    scrollCompanyDiscussionToBottom() {
+      this.$nextTick(() => {
+        const el = document.getElementById('company-message-box');
+        if (!el) return;
+        el.scrollTop = el.scrollHeight;
+      });
+    },
+    async sendCompanyMessage() {
+      if (!ensureAuthed() || !this.selectedStudent || !this.companyNewMessage.trim()) return;
+      if (!this.companyUnitId) {
+        await this.loadCompanyUnitId();
+      }
+      if (!this.companyUnitId) {
+        this.error = '当前企业账号未绑定单位，无法发送消息';
+        return;
+      }
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await apiSendMessage(
+          this.companyUnitId,
+          this.companyNewMessage.trim(),
+          getAuthHeader(),
+          this.selectedStudent.personId
+        );
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('发送失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        this.companyNewMessage = '';
+        await this.loadCompanyMessages();
+        await this.loadCompanyConversations();
+        this.scrollCompanyDiscussionToBottom();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
       }
     },
     async sendMessage() {

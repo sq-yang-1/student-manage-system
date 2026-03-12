@@ -37,19 +37,28 @@ export async function fetchUnitDetail(unitId, headers) {
   return await fetch('/api/v1/units/' + unitId, { headers });
 }
 
-export async function fetchMessages(unitId, headers) {
-  return await fetch('/api/v1/units/' + unitId + '/messages', { headers });
+export async function fetchMessages(unitId, headers, studentId = null) {
+  const query = studentId ? ('?studentId=' + encodeURIComponent(studentId)) : '';
+  return await fetch('/api/v1/units/' + unitId + '/messages' + query, { headers });
 }
 
-export async function sendMessage(unitId, content, headers) {
+export async function sendMessage(unitId, content, headers, studentId = null) {
+  const payload = { content };
+  if (studentId) {
+    payload.studentId = Number(studentId);
+  }
   return await fetch('/api/v1/units/' + unitId + '/messages', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...headers
     },
-    body: JSON.stringify({ content })
+    body: JSON.stringify(payload)
   });
+}
+
+export async function fetchConversations(unitId, headers) {
+  return await fetch('/api/v1/units/' + unitId + '/conversations', { headers });
 }
 
 export async function deliverResume(unitId, payload, headers) {
