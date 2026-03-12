@@ -18,6 +18,7 @@ public class ProfileController {
     private final FilesService filesService;
     private final StudentUnitMessageService messageService;
     private final AccountService accountService;
+    private final OperationAuditService operationAuditService;
 
     public ProfileController(
             PersonService personService,
@@ -25,7 +26,8 @@ public class ProfileController {
             UnitService unitService,
             FilesService filesService,
             StudentUnitMessageService messageService,
-            AccountService accountService
+            AccountService accountService,
+            OperationAuditService operationAuditService
     ) {
         this.personService = personService;
         this.stuInfoService = stuInfoService;
@@ -33,6 +35,7 @@ public class ProfileController {
         this.filesService = filesService;
         this.messageService = messageService;
         this.accountService = accountService;
+        this.operationAuditService = operationAuditService;
     }
 
     public record ProfileResponse(
@@ -93,6 +96,9 @@ public class ProfileController {
     @DeleteMapping("/me")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMyAccount(@AuthenticationPrincipal PersonPrincipal principal) {
-        accountService.deleteUserByPersonId(principal.getPerson().getPersonId());
+        Integer personId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        accountService.deleteUserByPersonId(personId);
+        operationAuditService.record(personId, style, "DELETE_SELF", "Person", personId, "用户主动注销账号");
     }
 }

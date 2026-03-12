@@ -10,6 +10,7 @@ import com.student.security.PersonPrincipal;
 import com.student.service.AccessGuardService;
 import com.student.service.PersonService;
 import com.student.service.StudentUnitMessageService;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
@@ -85,7 +86,10 @@ public class MessageController {
     public List<MessageResponse> listByUnit(
             @AuthenticationPrincipal PersonPrincipal principal,
             @PathVariable("unitId") Integer unitId,
-            @org.springframework.web.bind.annotation.RequestParam(value = "studentId", required = false) Integer studentId
+            @org.springframework.web.bind.annotation.RequestParam(value = "studentId", required = false) Integer studentId,
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "size", required = false, defaultValue = "200") Integer size,
+            HttpServletResponse response
     ) {
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
@@ -124,7 +128,10 @@ public class MessageController {
                     .eq(StudentUnitMessage::getIsRead, 0));
         }
 
-        return messages.stream()
+        List<StudentUnitMessage> paged = paginate(messages, page, size);
+        writePageHeaders(response, messages.size(), page, size);
+
+        return paged.stream()
                 .map(MessageResponse::from)
                 .toList();
     }
@@ -134,7 +141,10 @@ public class MessageController {
             @AuthenticationPrincipal PersonPrincipal principal,
             @PathVariable("unitId") Integer unitId,
             @RequestParam(value = "keyword", required = false) String keyword,
-            @RequestParam(value = "unreadOnly", required = false, defaultValue = "false") boolean unreadOnly
+            @RequestParam(value = "unreadOnly", required = false, defaultValue = "false") boolean unreadOnly,
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "size", required = false, defaultValue = "20") Integer size,
+            HttpServletResponse response
     ) {
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
@@ -187,7 +197,7 @@ public class MessageController {
             return tb.compareTo(ta);
         });
         String kw = keyword == null ? "" : keyword.trim().toLowerCase();
-        return res.stream()
+        List<ConversationResponse> filtered = res.stream()
                 .filter(c -> {
                     if (!unreadOnly) {
                         return true;
@@ -204,6 +214,9 @@ public class MessageController {
                     return sid.contains(kw) || name.contains(kw) || last.contains(kw);
                 })
                 .toList();
+        List<ConversationResponse> paged = paginate(filtered, page, size);
+        writePageHeaders(response, filtered.size(), page, size);
+        return paged;
     }
 
     @PatchMapping("/units/{unitId}/conversations/read-batch")
@@ -234,6 +247,34 @@ public class MessageController {
             }
         }
         messageService.update(wrapper);
+    }
+
+    private <T> List<T> paginate(List<T> source, Integer page, Integer size) {
+        if (source == null || source.isEmpty()) {
+            return List.of();
+        }
+        int safePage = page == null ? 1 : Math.max(1, page);
+        int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 500));
+        int from = (safePage - 1) * safeSize;
+        if (from >= source.size()) {
+            return List.of();
+        }
+        int to = Math.min(source.size(), from + safeSize);
+        return source.subList(from, to);
+    }
+
+    private void writePageHeaders(HttpServletResponse response, int total, Integer page, Integer size) {
+        if (response == null) {
+            return;
+        }
+        int safePage = page == null ? 1 : Math.max(1, page);
+        int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 500));
+        int from = (safePage - 1) * safeSize;
+        boolean hasNext = from + safeSize < total;
+        response.setHeader("X-Total-Count", String.valueOf(total));
+        response.setHeader("X-Page", String.valueOf(safePage));
+        response.setHeader("X-Size", String.valueOf(safeSize));
+        response.setHeader("X-Has-Next", String.valueOf(hasNext));
     }
 
     @PostMapping("/units/{unitId}/messages")

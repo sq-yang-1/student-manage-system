@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.student.entity.*;
 import com.student.security.PersonPrincipal;
 import com.student.service.*;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -35,6 +36,7 @@ public class ResumeDeliveryController {
     private final AccessGuardService accessGuardService;
     private final ResumeDeliveryStatusHistoryService historyService;
     private final NotificationService notificationService;
+    private final OperationAuditService operationAuditService;
     private final JobPostService jobPostService;
     private final JobBehaviorService jobBehaviorService;
 
@@ -48,6 +50,7 @@ public class ResumeDeliveryController {
             AccessGuardService accessGuardService,
             ResumeDeliveryStatusHistoryService historyService,
             NotificationService notificationService,
+            OperationAuditService operationAuditService,
             JobPostService jobPostService,
             JobBehaviorService jobBehaviorService
     ) {
@@ -57,6 +60,7 @@ public class ResumeDeliveryController {
         this.accessGuardService = accessGuardService;
         this.historyService = historyService;
         this.notificationService = notificationService;
+        this.operationAuditService = operationAuditService;
         this.jobPostService = jobPostService;
         this.jobBehaviorService = jobBehaviorService;
     }
@@ -228,6 +232,14 @@ public class ResumeDeliveryController {
                     "DELIVERY",
                     delivery.getDeliveryId()
             );
+            operationAuditService.record(
+                    personId,
+                    style,
+                    "DELIVERY_STATUS_CHANGED",
+                    "ResumeDelivery",
+                    deliveryId,
+                    "状态: " + ResumeDeliveryStatus.labelOf(fromStatus) + " -> " + ResumeDeliveryStatus.labelOf(toStatus)
+            );
         }
 
         Files f = filesService.getById(delivery.getFileId());
@@ -260,7 +272,10 @@ public class ResumeDeliveryController {
     public List<DeliveryResponse> listByUnit(
             @AuthenticationPrincipal PersonPrincipal principal,
             @PathVariable("unitId") Integer unitId,
-            @RequestParam(value = "status", required = false) Integer status
+            @RequestParam(value = "status", required = false) Integer status,
+            @RequestParam(value = "page", required = false, defaultValue = "1") Integer page,
+            @RequestParam(value = "size", required = false, defaultValue = "20") Integer size,
+            HttpServletResponse response
     ) {
         Unit unit = accessGuardService.requireUnit(unitId, "企业不存在");
 
@@ -278,7 +293,11 @@ public class ResumeDeliveryController {
             wrapper.eq(ResumeDelivery::getStatus, status);
         }
 
-        return resumeDeliveryService.list(wrapper)
+        List<ResumeDelivery> all = resumeDeliveryService.list(wrapper);
+        List<ResumeDelivery> paged = paginate(all, page, size);
+        writePageHeaders(response, all.size(), page, size);
+
+        return paged
                 .stream()
                 .map(d -> {
                     Files f = filesService.getById(d.getFileId());
@@ -481,5 +500,33 @@ public class ResumeDeliveryController {
             }
         }
         jobBehaviorService.save(behavior);
+    }
+
+    private <T> List<T> paginate(List<T> source, Integer page, Integer size) {
+        if (source == null || source.isEmpty()) {
+            return List.of();
+        }
+        int safePage = page == null ? 1 : Math.max(1, page);
+        int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 500));
+        int from = (safePage - 1) * safeSize;
+        if (from >= source.size()) {
+            return List.of();
+        }
+        int to = Math.min(source.size(), from + safeSize);
+        return source.subList(from, to);
+    }
+
+    private void writePageHeaders(HttpServletResponse response, int total, Integer page, Integer size) {
+        if (response == null) {
+            return;
+        }
+        int safePage = page == null ? 1 : Math.max(1, page);
+        int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 500));
+        int from = (safePage - 1) * safeSize;
+        boolean hasNext = from + safeSize < total;
+        response.setHeader("X-Total-Count", String.valueOf(total));
+        response.setHeader("X-Page", String.valueOf(safePage));
+        response.setHeader("X-Size", String.valueOf(safeSize));
+        response.setHeader("X-Has-Next", String.valueOf(hasNext));
     }
 }

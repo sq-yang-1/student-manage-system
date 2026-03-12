@@ -25,19 +25,22 @@ public class InterviewController {
     private final AccessGuardService accessGuardService;
     private final PersonService personService;
     private final NotificationService notificationService;
+    private final OperationAuditService operationAuditService;
 
     public InterviewController(
             InterviewService interviewService,
             ResumeDeliveryService resumeDeliveryService,
             AccessGuardService accessGuardService,
             PersonService personService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            OperationAuditService operationAuditService
     ) {
         this.interviewService = interviewService;
         this.resumeDeliveryService = resumeDeliveryService;
         this.accessGuardService = accessGuardService;
         this.personService = personService;
         this.notificationService = notificationService;
+        this.operationAuditService = operationAuditService;
     }
 
     public record CreateInterviewRequest(
@@ -188,6 +191,14 @@ public class InterviewController {
                         interviewId
                 );
             }
+            operationAuditService.record(
+                    personId,
+                    style,
+                    "INTERVIEW_ACKNOWLEDGED",
+                    "Interview",
+                    interviewId,
+                    "学生确认面试安排"
+            );
         }
 
         Person student = personService.getById(interview.getStudentId());

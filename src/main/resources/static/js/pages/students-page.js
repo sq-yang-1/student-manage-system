@@ -1,17 +1,17 @@
 import {clearAuth, ensureAuthed, getAuthHeader, redirectToLogin} from '../common/auth.js';
 import {handleUnauthorized, readErrorText} from '../common/http.js';
 import {
-  batchReadConversations,
-  deleteUser as apiDeleteUser,
-  deliverResume as apiDeliverResume,
-  fetchConversations,
-  fetchMessages,
-  fetchProfile,
-  fetchResumes,
-  fetchStudents,
-  fetchUnitDetail,
-  fetchUnits,
-  sendMessage as apiSendMessage
+    batchReadConversations,
+    deleteUser as apiDeleteUser,
+    deliverResume as apiDeliverResume,
+    fetchConversations,
+    fetchMessages,
+    fetchProfile,
+    fetchResumes,
+    fetchStudents,
+    fetchUnitDetail,
+    fetchUnits,
+    sendMessage as apiSendMessage
 } from '../students/api.js';
 
 const { createApp } = window.Vue;
@@ -43,6 +43,10 @@ createApp({
       companyConversations: [],
       companyConversationKeyword: '',
       companyConversationUnreadOnly: false,
+      companyConversationPage: 1,
+      companyConversationSize: 20,
+      companyConversationTotal: 0,
+      companyConversationHasNext: false,
       companyPollTimer: null,
       companyVisibilityHandler: null,
       pendingUnitId: null,
@@ -274,14 +278,34 @@ createApp({
           this.companyUnitId,
           getAuthHeader(),
           this.companyConversationKeyword,
-          this.companyConversationUnreadOnly
+          this.companyConversationUnreadOnly,
+          this.companyConversationPage,
+          this.companyConversationSize
         );
         if (handleUnauthorized(resp)) return;
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         this.companyConversations = await resp.json();
+        this.companyConversationTotal = Number(resp.headers.get('X-Total-Count') || this.companyConversations.length || 0);
+        this.companyConversationHasNext = String(resp.headers.get('X-Has-Next') || 'false') === 'true';
       } catch (e) {
         this.companyConversations = [];
+        this.companyConversationTotal = 0;
+        this.companyConversationHasNext = false;
       }
+    },
+    async prevConversationPage() {
+      if (this.companyConversationPage <= 1) return;
+      this.companyConversationPage -= 1;
+      await this.loadCompanyConversations();
+    },
+    async nextConversationPage() {
+      if (!this.companyConversationHasNext) return;
+      this.companyConversationPage += 1;
+      await this.loadCompanyConversations();
+    },
+    async applyConversationFilters() {
+      this.companyConversationPage = 1;
+      await this.loadCompanyConversations();
     },
     async markAllCompanyConversationsRead() {
       if (!ensureAuthed()) return;

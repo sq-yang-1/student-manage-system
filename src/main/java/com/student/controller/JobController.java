@@ -26,6 +26,7 @@ public class JobController {
     private final StudentUnitMessageService messageService;
     private final AccessGuardService accessGuardService;
     private final JobBehaviorService jobBehaviorService;
+    private final OperationAuditService operationAuditService;
 
     public JobController(
             JobPostService jobPostService,
@@ -34,7 +35,8 @@ public class JobController {
             ResumeDeliveryService resumeDeliveryService,
             StudentUnitMessageService messageService,
             AccessGuardService accessGuardService,
-            JobBehaviorService jobBehaviorService
+            JobBehaviorService jobBehaviorService,
+            OperationAuditService operationAuditService
     ) {
         this.jobPostService = jobPostService;
         this.unitService = unitService;
@@ -43,6 +45,7 @@ public class JobController {
         this.messageService = messageService;
         this.accessGuardService = accessGuardService;
         this.jobBehaviorService = jobBehaviorService;
+        this.operationAuditService = operationAuditService;
     }
 
     public record JobPostResponse(
@@ -224,6 +227,7 @@ public class JobController {
         }
         if (style == PersonStyle.ADMIN) {
             jobPostService.removeById(jobId);
+            operationAuditService.record(personId, style, "DELETE_JOB", "JobPost", jobId, "管理员删除岗位");
             return;
         }
         if (style != PersonStyle.COMPANY) {
@@ -235,6 +239,7 @@ public class JobController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅可删除本企业岗位");
         }
         jobPostService.removeById(jobId);
+        operationAuditService.record(personId, style, "DELETE_JOB", "JobPost", jobId, "企业删除岗位");
     }
 
     @GetMapping("/recommendations")

@@ -2,12 +2,15 @@ package com.student.controller;
 
 import com.student.entity.Person;
 import com.student.entity.PersonStyle;
+import com.student.security.PersonPrincipal;
 import com.student.service.AccountService;
+import com.student.service.OperationAuditService;
 import com.student.service.PersonService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,11 +25,18 @@ public class PersonAdminController {
     private final PersonService personService;
     private final PasswordEncoder passwordEncoder;
     private final AccountService accountService;
+    private final OperationAuditService operationAuditService;
 
-    public PersonAdminController(PersonService personService, PasswordEncoder passwordEncoder, AccountService accountService) {
+    public PersonAdminController(
+            PersonService personService,
+            PasswordEncoder passwordEncoder,
+            AccountService accountService,
+            OperationAuditService operationAuditService
+    ) {
         this.personService = personService;
         this.passwordEncoder = passwordEncoder;
         this.accountService = accountService;
+        this.operationAuditService = operationAuditService;
     }
 
     public record CreateUserRequest(
@@ -86,7 +96,15 @@ public class PersonAdminController {
 
     @DeleteMapping("/{personId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteUser(@PathVariable Integer personId) {
+    public void deleteUser(@AuthenticationPrincipal PersonPrincipal principal, @PathVariable Integer personId) {
         accountService.deleteUserByPersonId(personId);
+        operationAuditService.record(
+                principal.getPerson().getPersonId(),
+                principal.getPerson().getStyle(),
+                "DELETE_USER",
+                "Person",
+                personId,
+                "管理员删除用户"
+        );
     }
 }

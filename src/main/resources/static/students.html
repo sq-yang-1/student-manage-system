@@ -49,7 +49,7 @@
       <div class="split-header">
         <div class="panel-title mb-0">讨论会话</div>
         <div>
-          <button @click="loadCompanyConversations" :disabled="loading" class="mini-btn">搜索/刷新</button>
+          <button @click="applyConversationFilters" :disabled="loading" class="mini-btn">搜索/刷新</button>
           <button @click="markAllCompanyConversationsRead" :disabled="loading" class="mini-btn">全部标记已读</button>
         </div>
       </div>
@@ -58,10 +58,10 @@
           v-model.trim="companyConversationKeyword"
           class="control"
           placeholder="搜索学生ID / 姓名 / 最近消息"
-          @keydown.enter.prevent="loadCompanyConversations"
+          @keydown.enter.prevent="applyConversationFilters"
         />
         <label>
-          <input type="checkbox" v-model="companyConversationUnreadOnly" @change="loadCompanyConversations" />
+          <input type="checkbox" v-model="companyConversationUnreadOnly" @change="applyConversationFilters" />
           仅看有未读
         </label>
       </div>
@@ -90,6 +90,11 @@
         </tr>
         </tbody>
       </table>
+      <div v-if="filteredCompanyConversations.length || companyConversationTotal > 0" class="align-right">
+        <span>第 {{ companyConversationPage }} 页</span>
+        <button @click="prevConversationPage" :disabled="loading || companyConversationPage <= 1" class="mini-btn">上一页</button>
+        <button @click="nextConversationPage" :disabled="loading || !companyConversationHasNext" class="mini-btn">下一页</button>
+      </div>
       <div v-else class="empty tight">暂无讨论会话或匹配结果。</div>
     </div>
 

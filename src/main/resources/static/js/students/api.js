@@ -57,7 +57,7 @@ export async function sendMessage(unitId, content, headers, studentId = null) {
   });
 }
 
-export async function fetchConversations(unitId, headers, keyword = '', unreadOnly = false) {
+export async function fetchConversations(unitId, headers, keyword = '', unreadOnly = false, page = 1, size = 20) {
   const qs = new URLSearchParams();
   if (keyword && String(keyword).trim()) {
     qs.set('keyword', String(keyword).trim());
@@ -65,6 +65,8 @@ export async function fetchConversations(unitId, headers, keyword = '', unreadOn
   if (unreadOnly) {
     qs.set('unreadOnly', 'true');
   }
+  qs.set('page', String(page || 1));
+  qs.set('size', String(size || 20));
   const suffix = qs.toString() ? ('?' + qs.toString()) : '';
   return await fetch('/api/v1/units/' + unitId + '/conversations' + suffix, { headers });
 }
@@ -92,11 +94,13 @@ export async function deliverResume(unitId, payload, headers) {
   });
 }
 
-export async function fetchUnitDeliveries(unitId, headers, status = null) {
+export async function fetchUnitDeliveries(unitId, headers, status = null, page = 1, size = 20) {
   const qs = new URLSearchParams();
   if (status !== null && status !== undefined && status !== '') {
     qs.set('status', String(status));
   }
+  qs.set('page', String(page || 1));
+  qs.set('size', String(size || 20));
   const suffix = qs.toString() ? ('?' + qs.toString()) : '';
   return await fetch('/api/v1/units/' + unitId + '/deliveries' + suffix, { headers });
 }
@@ -281,4 +285,19 @@ export async function deleteUnit(unitId, headers) {
     method: 'DELETE',
     headers
   });
+}
+
+export async function fetchOperationAudits(params, headers) {
+  const qs = new URLSearchParams();
+  if (params) {
+    if (params.action) qs.set('action', String(params.action));
+    if (params.operatorId) qs.set('operatorId', String(params.operatorId));
+    if (params.targetType) qs.set('targetType', String(params.targetType));
+    if (params.dateFrom) qs.set('dateFrom', String(params.dateFrom));
+    if (params.dateTo) qs.set('dateTo', String(params.dateTo));
+    qs.set('page', String(params.page || 1));
+    qs.set('size', String(params.size || 20));
+  }
+  const suffix = qs.toString() ? ('?' + qs.toString()) : '';
+  return await fetch('/api/v1/admin/audits' + suffix, { headers });
 }

@@ -28,8 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -57,6 +56,8 @@ class Week1HardeningIntegrationTests {
     @MockBean
     private JobBehaviorService jobBehaviorService;
     @MockBean
+    private OperationAuditService operationAuditService;
+    @MockBean
     private ResumeDeliveryStatusHistoryService historyService;
     @MockBean
     private InterviewService interviewService;
@@ -71,7 +72,7 @@ class Week1HardeningIntegrationTests {
 
     @BeforeEach
     void setUp() {
-        reset(accessGuardService, messageService, personService, resumeDeliveryService, filesService, unitService, jobPostService, getJobInfoService, jobBehaviorService, historyService, interviewService, notificationService);
+        reset(accessGuardService, messageService, personService, resumeDeliveryService, filesService, unitService, jobPostService, getJobInfoService, jobBehaviorService, operationAuditService, historyService, interviewService, notificationService);
     }
 
     @Test
@@ -212,6 +213,49 @@ class Week1HardeningIntegrationTests {
     }
 
     @Test
+    void message_conversations_support_pagination_headers() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(300), eq(unit), any());
+
+        StudentUnitMessage m1 = new StudentUnitMessage();
+        m1.setMessageId(1);
+        m1.setStudentId(101);
+        m1.setUnitId(10);
+        m1.setFromRole(1);
+        m1.setContent("a");
+        m1.setIsRead(0);
+        m1.setCreatedAt(LocalDateTime.now());
+
+        StudentUnitMessage m2 = new StudentUnitMessage();
+        m2.setMessageId(2);
+        m2.setStudentId(102);
+        m2.setUnitId(10);
+        m2.setFromRole(1);
+        m2.setContent("b");
+        m2.setIsRead(0);
+        m2.setCreatedAt(LocalDateTime.now().minusMinutes(1));
+        when(messageService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(m1, m2));
+
+        Person p101 = new Person();
+        p101.setPersonId(101);
+        p101.setName("stu101");
+        Person p102 = new Person();
+        p102.setPersonId(102);
+        p102.setName("stu102");
+        when(personService.getById(101)).thenReturn(p101);
+        when(personService.getById(102)).thenReturn(p102);
+
+        mockMvc.perform(get("/api/v1/units/10/conversations")
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Has-Next", "true"))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
     void message_batch_read_requires_owner_or_admin() throws Exception {
         Unit unit = unit(10, 300);
         when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
@@ -290,6 +334,55 @@ class Week1HardeningIntegrationTests {
                         .with(auth(300, PersonStyle.COMPANY)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void delivery_list_by_unit_support_pagination_headers() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(300), eq(unit), any());
+
+        ResumeDelivery d1 = new ResumeDelivery();
+        d1.setDeliveryId(1);
+        d1.setStudentId(101);
+        d1.setUnitId(10);
+        d1.setFileId(1);
+        d1.setStatus(0);
+        d1.setCreatedAt(LocalDateTime.now());
+        ResumeDelivery d2 = new ResumeDelivery();
+        d2.setDeliveryId(2);
+        d2.setStudentId(102);
+        d2.setUnitId(10);
+        d2.setFileId(2);
+        d2.setStatus(0);
+        d2.setCreatedAt(LocalDateTime.now().minusMinutes(1));
+        when(resumeDeliveryService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(d1, d2));
+
+        Files f1 = new Files();
+        f1.setFileId(1);
+        f1.setFileName("r1.pdf");
+        Files f2 = new Files();
+        f2.setFileId(2);
+        f2.setFileName("r2.pdf");
+        when(filesService.getById(1)).thenReturn(f1);
+        when(filesService.getById(2)).thenReturn(f2);
+
+        Person p1 = new Person();
+        p1.setPersonId(101);
+        p1.setName("stu101");
+        Person p2 = new Person();
+        p2.setPersonId(102);
+        p2.setName("stu102");
+        when(personService.getById(101)).thenReturn(p1);
+        when(personService.getById(102)).thenReturn(p2);
+
+        mockMvc.perform(get("/api/v1/units/10/deliveries")
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Has-Next", "true"))
+                .andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test

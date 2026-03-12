@@ -189,7 +189,7 @@
           <option value="3">已录用</option>
           <option value="4">已淘汰</option>
         </select>
-        <button @click="loadCompanyDeliveries" :disabled="loading">按状态筛选</button>
+        <button @click="applyCompanyDeliveryFilter" :disabled="loading">按状态筛选</button>
       </div>
     </div>
     <table v-if="companyDeliveries.length" class="table-compact">
@@ -248,6 +248,11 @@
       </template>
       </tbody>
     </table>
+    <div v-if="companyDeliveries.length || companyDeliveryTotal > 0" class="align-right">
+      <span>第 {{ companyDeliveryPage }} 页</span>
+      <button @click="prevCompanyDeliveryPage" :disabled="loading || companyDeliveryPage <= 1" class="mini-btn">上一页</button>
+      <button @click="nextCompanyDeliveryPage" :disabled="loading || !companyDeliveryHasNext" class="mini-btn">下一页</button>
+    </div>
     <div v-else class="empty">暂无学生投递记录。</div>
   </div>
 

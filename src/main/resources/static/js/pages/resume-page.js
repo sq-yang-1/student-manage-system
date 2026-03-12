@@ -42,6 +42,10 @@ createApp({
       companyUnitId: null,
       companyDeliveries: [],
       companyDeliveryStatusFilter: '',
+      companyDeliveryPage: 1,
+      companyDeliverySize: 20,
+      companyDeliveryTotal: 0,
+      companyDeliveryHasNext: false,
       statusHistoryByDelivery: {},
       interviewsByDelivery: {},
       companyStatusDrafts: {},
@@ -289,7 +293,13 @@ createApp({
 
         this.companyUnitId = unitId;
         const status = this.companyDeliveryStatusFilter === '' ? null : Number(this.companyDeliveryStatusFilter);
-        const resp = await fetchUnitDeliveries(unitId, getAuthHeader(), status);
+        const resp = await fetchUnitDeliveries(
+            unitId,
+            getAuthHeader(),
+            status,
+            this.companyDeliveryPage,
+            this.companyDeliverySize
+        );
         if (handleUnauthorized(resp)) return;
         if (!resp.ok) {
           const text = await readErrorText(resp);
@@ -297,6 +307,8 @@ createApp({
         }
 
         this.companyDeliveries = await resp.json();
+        this.companyDeliveryTotal = Number(resp.headers.get('X-Total-Count') || this.companyDeliveries.length || 0);
+        this.companyDeliveryHasNext = String(resp.headers.get('X-Has-Next') || 'false') === 'true';
         this.companyStatusDrafts = {};
         this.companyDeliveries.forEach((d) => {
           this.companyStatusDrafts[d.deliveryId] = Number(d.status);
@@ -304,9 +316,25 @@ createApp({
       } catch (e) {
         this.error = e.message || '未知错误';
         this.companyDeliveries = [];
+        this.companyDeliveryTotal = 0;
+        this.companyDeliveryHasNext = false;
       } finally {
         this.loading = false;
       }
+    },
+    async applyCompanyDeliveryFilter() {
+      this.companyDeliveryPage = 1;
+      await this.loadCompanyDeliveries();
+    },
+    async prevCompanyDeliveryPage() {
+      if (this.companyDeliveryPage <= 1) return;
+      this.companyDeliveryPage -= 1;
+      await this.loadCompanyDeliveries();
+    },
+    async nextCompanyDeliveryPage() {
+      if (!this.companyDeliveryHasNext) return;
+      this.companyDeliveryPage += 1;
+      await this.loadCompanyDeliveries();
     },
     async updateDeliveryStatus(delivery) {
       if (!ensureAuthed()) return;

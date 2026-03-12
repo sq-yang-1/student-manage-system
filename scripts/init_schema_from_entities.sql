@@ -5,6 +5,7 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS `StudentUnitMessage`;
+DROP TABLE IF EXISTS `OperationAudit`;
 DROP TABLE IF EXISTS `JobBehavior`;
 DROP TABLE IF EXISTS `Notification`;
 DROP TABLE IF EXISTS `Interview`;
@@ -233,6 +234,24 @@ CREATE TABLE `JobBehavior` (
     CONSTRAINT `fk_job_behavior_unit`
         FOREIGN KEY (`UnitID`) REFERENCES `Unit` (`UnitID`)
         ON DELETE SET NULL
+        ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `OperationAudit` (
+    `AuditID` INT NOT NULL AUTO_INCREMENT,
+    `OperatorPersonID` INT NOT NULL,
+    `OperatorStyle` INT NULL,
+    `Action` VARCHAR(64) NOT NULL,
+    `TargetType` VARCHAR(64) NOT NULL,
+    `TargetID` INT NULL,
+    `Detail` VARCHAR(1000) NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`AuditID`),
+    KEY `idx_audit_operator` (`OperatorPersonID`),
+    KEY `idx_audit_action_time` (`Action`, `CreatedAt`),
+    CONSTRAINT `fk_audit_operator`
+        FOREIGN KEY (`OperatorPersonID`) REFERENCES `Person` (`PersonID`)
+        ON DELETE RESTRICT
         ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
