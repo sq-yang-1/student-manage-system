@@ -1,0 +1,664 @@
+package com.student;
+
+import com.student.entity.*;
+import com.student.security.PersonPrincipal;
+import com.student.service.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.hamcrest.Matchers.isEmptyOrNullString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class Week1HardeningIntegrationTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockBean
+    private AccessGuardService accessGuardService;
+    @MockBean
+    private StudentUnitMessageService messageService;
+    @MockBean
+    private PersonService personService;
+    @MockBean
+    private ResumeDeliveryService resumeDeliveryService;
+    @MockBean
+    private FilesService filesService;
+    @MockBean
+    private UnitService unitService;
+    @MockBean
+    private JobPostService jobPostService;
+    @MockBean
+    private GetJobInfoService getJobInfoService;
+    @MockBean
+    private JobBehaviorService jobBehaviorService;
+    @MockBean
+    private ResumeDeliveryStatusHistoryService historyService;
+    @MockBean
+    private InterviewService interviewService;
+    @MockBean
+    private NotificationService notificationService;
+    @MockBean
+    private StuInfoService stuInfoService;
+    @MockBean
+    private AccountService accountService;
+    @MockBean
+    private StudentService studentService;
+
+    @BeforeEach
+    void setUp() {
+        reset(accessGuardService, messageService, personService, resumeDeliveryService, filesService, unitService, jobPostService, getJobInfoService, jobBehaviorService, historyService, interviewService, notificationService);
+    }
+
+    @Test
+    void unauthorized_should_return_standard_error_payload() throws Exception {
+        mockMvc.perform(get("/api/v1/jobs/mine"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").exists())
+                .andExpect(jsonPath("$.traceId", not(isEmptyOrNullString())));
+    }
+
+    @Test
+    void validation_error_should_return_standard_error_payload() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").exists())
+                .andExpect(jsonPath("$.traceId", not(isEmptyOrNullString())));
+    }
+
+    @Test
+    void message_list_company_owner_can_query_student_messages() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        when(messageService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/units/10/messages")
+                        .param("studentId", "101")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void message_list_non_owner_company_forbidden() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生或企业/管理员可查看会话"))
+                .when(accessGuardService).requireStudentRole(eq(PersonStyle.COMPANY), any());
+
+        mockMvc.perform(get("/api/v1/units/10/messages")
+                        .with(auth(301, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void message_list_student_only_own() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        when(messageService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/units/10/messages")
+                        .param("studentId", "999")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void message_create_company_requires_student_id() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+
+        mockMvc.perform(post("/api/v1/units/10/messages")
+                        .with(auth(300, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hello\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void message_create_company_not_owner_forbidden() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "企业账号只能向所属单位发送消息"))
+                .when(accessGuardService).requireUnitOwner(eq(PersonStyle.COMPANY), eq(301), eq(unit), any());
+
+        mockMvc.perform(post("/api/v1/units/10/messages")
+                        .with(auth(301, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hello\",\"studentId\":101}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void message_create_student_ignores_passed_student_id() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireStudentRole(eq(PersonStyle.STUDENT), any());
+        doAnswer(inv -> {
+            StudentUnitMessage m = inv.getArgument(0);
+            m.setMessageId(1);
+            return true;
+        }).when(messageService).save(any(StudentUnitMessage.class));
+
+        mockMvc.perform(post("/api/v1/units/10/messages")
+                        .with(auth(101, PersonStyle.STUDENT))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hello\",\"studentId\":999}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.studentId").value(101));
+
+        ArgumentCaptor<StudentUnitMessage> captor = ArgumentCaptor.forClass(StudentUnitMessage.class);
+        verify(messageService).save(captor.capture());
+        StudentUnitMessage saved = captor.getValue();
+        org.junit.jupiter.api.Assertions.assertEquals(101, saved.getStudentId());
+    }
+
+    @Test
+    void message_create_non_student_non_company_forbidden() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生或企业可发送消息"))
+                .when(accessGuardService).requireStudentRole(eq(PersonStyle.ADMIN), any());
+
+        mockMvc.perform(post("/api/v1/units/10/messages")
+                        .with(auth(1, PersonStyle.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"hello\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void message_conversations_requires_owner_or_admin() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员或单位所属企业可查看会话"))
+                .when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(301), eq(unit), any());
+
+        mockMvc.perform(get("/api/v1/units/10/conversations")
+                        .with(auth(301, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_create_student_only() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可投递简历"))
+                .when(accessGuardService).requireStudentRole(eq(PersonStyle.COMPANY), any());
+
+        mockMvc.perform(post("/api/v1/units/10/deliveries")
+                        .with(auth(300, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fileId\":1}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_create_requires_own_resume_file() throws Exception {
+        doNothing().when(accessGuardService).requireStudentRole(eq(PersonStyle.STUDENT), any());
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit(10, 300));
+        when(filesService.getOne(any())).thenReturn(null);
+
+        mockMvc.perform(post("/api/v1/units/10/deliveries")
+                        .with(auth(101, PersonStyle.STUDENT))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fileId\":1}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void delivery_list_by_unit_requires_owner_or_admin() throws Exception {
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员或企业所属账号可查看投递记录"))
+                .when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(301), eq(unit), any());
+
+        mockMvc.perform(get("/api/v1/units/10/deliveries")
+                        .with(auth(301, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_download_not_found_when_record_missing() throws Exception {
+        when(resumeDeliveryService.getById(1)).thenReturn(null);
+
+        mockMvc.perform(get("/api/v1/deliveries/1/resume/download")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void delivery_download_requires_permission() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        d.setFileId(1);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "无权限下载该简历"))
+                .when(accessGuardService).requireDeliveryAccess(eq(PersonStyle.COMPANY), eq(301), eq(d), eq(unit), any());
+
+        mockMvc.perform(get("/api/v1/deliveries/1/resume/download")
+                        .with(auth(301, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_my_list_student_only() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可查看我的投递"))
+                .when(accessGuardService).requireStudentRole(eq(PersonStyle.COMPANY), any());
+
+        mockMvc.perform(get("/api/v1/deliveries/my")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_preview_blocks_path_traversal() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        d.setFileId(1);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+
+        Files f = new Files();
+        f.setFileId(1);
+        f.setPersonId(101);
+        f.setFileName("resume.pdf");
+        f.setFileUrl("../101/resume.pdf");
+        when(filesService.getOne(any())).thenReturn(f);
+
+        mockMvc.perform(get("/api/v1/deliveries/1/resume/preview")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_status_update_allows_valid_transition_for_owner_company() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        d.setFileId(1);
+        d.setStatus(ResumeDeliveryStatus.DELIVERING);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(300), eq(unit), any());
+        when(resumeDeliveryService.updateById(any())).thenReturn(true);
+
+        mockMvc.perform(patch("/api/v1/deliveries/1/status")
+                        .with(auth(300, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":1,\"remark\":\"已查看\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value(1))
+                .andExpect(jsonPath("$.statusName").value("已查看"));
+    }
+
+    @Test
+    void delivery_status_update_rejects_invalid_transition() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        d.setFileId(1);
+        d.setStatus(ResumeDeliveryStatus.DELIVERING);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(300), eq(unit), any());
+
+        mockMvc.perform(patch("/api/v1/deliveries/1/status")
+                        .with(auth(300, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":3,\"remark\":\"跳过面试\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void delivery_status_update_forbidden_for_non_owner_company() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        d.setFileId(1);
+        d.setStatus(ResumeDeliveryStatus.DELIVERING);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员或企业所属账号可更新投递状态"))
+                .when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(301), eq(unit), any());
+
+        mockMvc.perform(patch("/api/v1/deliveries/1/status")
+                        .with(auth(301, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":1}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_status_history_requires_delivery_access() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        d.setFileId(1);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "无权限查看该投递状态历史"))
+                .when(accessGuardService).requireDeliveryAccess(eq(PersonStyle.STUDENT), eq(102), eq(d), eq(unit), any());
+
+        mockMvc.perform(get("/api/v1/deliveries/1/status-history")
+                        .with(auth(102, PersonStyle.STUDENT)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void delivery_status_history_returns_records_for_owner_student() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        d.setFileId(1);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireDeliveryAccess(eq(PersonStyle.STUDENT), eq(101), eq(d), eq(unit), any());
+
+        ResumeDeliveryStatusHistory h = new ResumeDeliveryStatusHistory();
+        h.setHistoryId(1);
+        h.setDeliveryId(1);
+        h.setFromStatus(ResumeDeliveryStatus.DELIVERING);
+        h.setToStatus(ResumeDeliveryStatus.VIEWED);
+        h.setOperatorPersonId(300);
+        h.setCreatedAt(LocalDateTime.now());
+        when(historyService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(h));
+
+        Person operator = new Person();
+        operator.setPersonId(300);
+        operator.setName("company300");
+        when(personService.getById(300)).thenReturn(operator);
+
+        mockMvc.perform(get("/api/v1/deliveries/1/status-history")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].toStatus").value(1))
+                .andExpect(jsonPath("$[0].toStatusName").value("已查看"));
+    }
+
+    @Test
+    void interview_create_requires_owner_or_admin() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员或企业所属账号可安排面试"))
+                .when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(301), eq(unit), any());
+
+        mockMvc.perform(post("/api/v1/deliveries/1/interviews")
+                        .with(auth(301, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"interviewTime":"2026-03-20T10:00:00","location":"A栋301","note":"带简历"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void interview_create_success_for_owner_company() throws Exception {
+        ResumeDelivery d = new ResumeDelivery();
+        d.setDeliveryId(1);
+        d.setUnitId(10);
+        d.setStudentId(101);
+        when(resumeDeliveryService.getById(1)).thenReturn(d);
+        Unit unit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(unit);
+        doNothing().when(accessGuardService).requireAdminOrUnitOwner(eq(PersonStyle.COMPANY), eq(300), eq(unit), any());
+        doAnswer(inv -> {
+            Interview i = inv.getArgument(0);
+            i.setInterviewId(1);
+            return true;
+        }).when(interviewService).save(any(Interview.class));
+
+        mockMvc.perform(post("/api/v1/deliveries/1/interviews")
+                        .with(auth(300, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"interviewTime":"2026-03-20T10:00:00","location":"A栋301","note":"带简历"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.interviewId").value(1))
+                .andExpect(jsonPath("$.statusName").value("待确认"));
+    }
+
+    @Test
+    void interview_ack_only_student_owner() throws Exception {
+        Interview i = new Interview();
+        i.setInterviewId(1);
+        i.setStudentId(101);
+        i.setUnitId(10);
+        i.setStatus(0);
+        when(interviewService.getById(1)).thenReturn(i);
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可确认面试安排"))
+                .when(accessGuardService).requireStudentRole(eq(PersonStyle.COMPANY), any());
+
+        mockMvc.perform(patch("/api/v1/interviews/1/ack")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void notification_unread_count_returns_data() throws Exception {
+        when(notificationService.count(any())).thenReturn(3L);
+
+        mockMvc.perform(get("/api/v1/notifications/unread-count")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(3));
+    }
+
+    @Test
+    void notification_mark_read_forbidden_for_other_user() throws Exception {
+        Notification n = new Notification();
+        n.setNotificationId(1);
+        n.setPersonId(102);
+        n.setIsRead(0);
+        when(notificationService.getById(1)).thenReturn(n);
+
+        mockMvc.perform(patch("/api/v1/notifications/1/read")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void job_my_jobs_requires_company_or_admin() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅企业或管理员可查看企业岗位"))
+                .when(accessGuardService).requireCompanyOrAdmin(eq(PersonStyle.STUDENT), any());
+
+        mockMvc.perform(get("/api/v1/jobs/mine")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void job_my_jobs_company_requires_owned_unit() throws Exception {
+        doNothing().when(accessGuardService).requireCompanyOrAdmin(eq(PersonStyle.COMPANY), any());
+        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前企业账号未绑定单位信息"))
+                .when(accessGuardService).requireOwnedUnit(eq(300), any());
+
+        mockMvc.perform(get("/api/v1/jobs/mine")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void job_create_admin_requires_unit_id() throws Exception {
+        doNothing().when(accessGuardService).requireCompanyOrAdmin(eq(PersonStyle.ADMIN), any());
+
+        mockMvc.perform(post("/api/v1/jobs")
+                        .with(auth(1, PersonStyle.ADMIN))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title":"Java后端实习生",
+                                  "status":1
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+    }
+
+    @Test
+    void job_delete_company_cannot_delete_other_unit_job() throws Exception {
+        JobPost job = new JobPost();
+        job.setJobId(1);
+        job.setUnitId(10);
+        when(jobPostService.getById(1)).thenReturn(job);
+
+        Unit owned = unit(20, 300);
+        when(accessGuardService.requireOwnedUnit(eq(300), any())).thenReturn(owned);
+
+        mockMvc.perform(delete("/api/v1/jobs/1")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void job_recommendations_student_only() throws Exception {
+        mockMvc.perform(get("/api/v1/jobs/recommendations")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void job_recommendations_limit_is_clamped() throws Exception {
+        when(getJobInfoService.getOne(any())).thenReturn(null);
+        when(resumeDeliveryService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of());
+        when(messageService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of());
+        when(jobPostService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(job(1, 10)));
+        when(unitService.getById(10)).thenReturn(unit(10, 300));
+
+        mockMvc.perform(get("/api/v1/jobs/recommendations")
+                        .param("limit", "999")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].job.jobId").value(1));
+    }
+
+    @Test
+    void job_behavior_track_student_only() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可记录岗位行为"))
+                .when(accessGuardService).requireStudentRole(eq(PersonStyle.COMPANY), any());
+
+        mockMvc.perform(post("/api/v1/jobs/1/behavior")
+                        .with(auth(300, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"behaviorType\":\"CLICK\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void job_recommendation_report_returns_data() throws Exception {
+        doNothing().when(accessGuardService).requireStudentRole(eq(PersonStyle.STUDENT), any());
+        when(jobBehaviorService.count(any())).thenReturn(10L, 3L, 1L);
+
+        mockMvc.perform(get("/api/v1/jobs/recommendations/report")
+                        .with(auth(101, PersonStyle.STUDENT)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exposures").value(10))
+                .andExpect(jsonPath("$.clicks").value(3))
+                .andExpect(jsonPath("$.delivers").value(1));
+    }
+
+    private Unit unit(Integer unitId, Integer ownerPersonId) {
+        Unit unit = new Unit();
+        unit.setUnitId(unitId);
+        unit.setOwnerPersonId(ownerPersonId);
+        unit.setUnitType("互联网");
+        unit.setUnitName("示例企业");
+        return unit;
+    }
+
+    private JobPost job(Integer jobId, Integer unitId) {
+        JobPost job = new JobPost();
+        job.setJobId(jobId);
+        job.setUnitId(unitId);
+        job.setStatus(1);
+        job.setTitle("Java实习生");
+        job.setCreatedAt(LocalDateTime.now());
+        return job;
+    }
+
+    private RequestPostProcessor auth(Integer personId, Integer style) {
+        Person p = new Person();
+        p.setPersonId(personId);
+        p.setStyle(style);
+        p.setName("u" + personId);
+        p.setPassword("pwd");
+        PersonPrincipal principal = new PersonPrincipal(p);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                principal,
+                null,
+                principal.getAuthorities()
+        );
+        return SecurityMockMvcRequestPostProcessors.authentication(authentication);
+    }
+}
