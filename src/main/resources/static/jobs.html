@@ -13,6 +13,11 @@
     [v-cloak] {
       display: none;
     }
+    .small-list {
+      font-size: 12px;
+      color: #334155;
+      margin: 8px 0;
+    }
   </style>
   <link rel="stylesheet" href="/css/students.css" />
 </head>
@@ -80,7 +85,14 @@
     <div class="panel">
       <div class="split-header">
         <div class="panel-title mb-0">推荐岗位（算法评分）</div>
-        <button @click="loadRecommendations" :disabled="loading">重算推荐</button>
+        <div>
+          <button @click="loadRecommendations" :disabled="loading">重算推荐</button>
+          <button @click="loadRecommendationReport" :disabled="loading">刷新报表</button>
+        </div>
+      </div>
+      <div v-if="recommendationReport" class="small-list">
+        曝光：{{ recommendationReport.exposures || 0 }}，点击：{{ recommendationReport.clicks || 0 }}，投递：{{ recommendationReport.delivers || 0 }}
+        ，CTR：{{ recommendationReport.ctr || 0 }}%，CVR：{{ recommendationReport.cvr || 0 }}%
       </div>
       <table v-if="recommendations.length" class="table-compact">
         <thead>
@@ -90,17 +102,26 @@
           <th class="w-120">企业</th>
           <th class="w-100">城市</th>
           <th class="w-120">薪资</th>
-          <th class="w-180">推荐原因</th>
+          <th class="w-220">推荐原因（含权重）</th>
+          <th class="w-120">操作</th>
         </tr>
         </thead>
         <tbody>
-        <tr v-for="item in recommendations" :key="item.job.jobId">
+        <tr v-for="(item, idx) in recommendations" :key="item.job.jobId">
           <td><b>{{ item.score }}</b></td>
           <td>{{ item.job.title }}</td>
           <td>{{ item.job.unitName || '-' }}</td>
           <td>{{ item.job.city || '-' }}</td>
           <td>{{ salaryText(item.job.salaryMin, item.job.salaryMax) }}</td>
-          <td>{{ item.reasons && item.reasons.length ? item.reasons.join('、') : '基础推荐' }}</td>
+          <td>
+            <span v-if="item.reasonWeights && item.reasonWeights.length">
+              <span v-for="r in item.reasonWeights" :key="r.reason">{{ r.reason }}(+{{ r.weight }}) </span>
+            </span>
+            <span v-else>{{ item.reasons && item.reasons.length ? item.reasons.join('、') : '基础推荐' }}</span>
+          </td>
+          <td>
+            <button @click="goDeliverFromRecommendation(item, idx)" :disabled="loading" class="mini-btn">去投递</button>
+          </td>
         </tr>
         </tbody>
       </table>

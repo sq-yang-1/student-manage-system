@@ -13,6 +13,13 @@
     [v-cloak] {
       display: none;
     }
+    .small-list {
+      font-size: 12px;
+      color: #334155;
+      line-height: 1.6;
+      text-align: left;
+      padding: 4px 0;
+    }
   </style>
   <link rel="stylesheet" href="/css/students.css" />
 </head>
@@ -28,6 +35,7 @@
       <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
       <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
       <button class="active">简历管理</button>
+      <button>通知中心（{{ unreadNotificationCount }}）</button>
       <button @click="go('/profile.html')">个人信息</button>
       <button v-if="Number(currentUser.style) === 2" @click="go('/register.html')">用户注册</button>
       <button @click="logout">退出登录</button>
@@ -91,6 +99,82 @@
       </table>
       <div v-else class="empty">暂无已上传文件。</div>
     </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">我的投递记录</div>
+        <button @click="loadMyDeliveries" :disabled="loading">刷新</button>
+      </div>
+      <table v-if="myDeliveries.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-90">投递ID</th>
+          <th class="w-120">企业ID</th>
+          <th>简历文件</th>
+          <th class="w-120">当前状态</th>
+          <th class="w-180">投递时间</th>
+          <th class="w-120">操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <template v-for="d in myDeliveries" :key="d.deliveryId">
+          <tr>
+            <td>{{ d.deliveryId }}</td>
+            <td>{{ d.unitId }}</td>
+            <td>{{ d.fileName || ('文件ID=' + d.fileId) }}</td>
+            <td>{{ d.statusName || '-' }}</td>
+            <td>{{ d.createdAt || '-' }}</td>
+            <td>
+              <button @click="loadStatusHistory(d)" :disabled="loading">状态历史</button>
+            </td>
+          </tr>
+          <tr v-if="statusHistoryByDelivery[d.deliveryId] && statusHistoryByDelivery[d.deliveryId].length">
+            <td colspan="6">
+              <div class="small-list">
+                <div v-for="h in statusHistoryByDelivery[d.deliveryId]" :key="h.historyId">
+                  {{ h.createdAt || '-' }}：{{ h.fromStatusName || '初始' }} -> {{ h.toStatusName || '-' }}（操作人：{{ h.operatorName || h.operatorPersonId }}）
+                </div>
+              </div>
+            </td>
+          </tr>
+        </template>
+        </tbody>
+      </table>
+      <div v-else class="empty">暂无投递记录。</div>
+    </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">我的面试安排</div>
+        <button @click="loadMyInterviews" :disabled="loading">刷新</button>
+      </div>
+      <table v-if="myInterviews.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-90">面试ID</th>
+          <th class="w-90">投递ID</th>
+          <th class="w-180">时间</th>
+          <th>地点</th>
+          <th class="w-120">状态</th>
+          <th class="w-120">操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="i in myInterviews" :key="i.interviewId">
+          <td>{{ i.interviewId }}</td>
+          <td>{{ i.deliveryId }}</td>
+          <td>{{ i.interviewTime || '-' }}</td>
+          <td>{{ i.location || '-' }}</td>
+          <td>{{ i.statusName || '-' }}</td>
+          <td>
+            <button v-if="Number(i.status) === 0" @click="ackOneInterview(i)" :disabled="loading">确认查看</button>
+            <span v-else>已确认</span>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty">暂无面试安排。</div>
+    </div>
   </div>
 
   <div v-else-if="Number(currentUser.style) === 3" class="panel">
@@ -105,30 +189,95 @@
         <th class="w-90">学生ID</th>
         <th class="w-120">学生姓名</th>
         <th>简历文件</th>
+        <th class="w-120">状态</th>
         <th class="w-180">备注</th>
         <th class="w-160">投递时间</th>
-        <th class="w-180">操作</th>
+        <th class="w-280">操作</th>
       </tr>
       </thead>
       <tbody>
-      <tr v-for="d in companyDeliveries" :key="d.deliveryId">
+      <template v-for="d in companyDeliveries" :key="d.deliveryId">
+      <tr>
         <td>{{ d.deliveryId }}</td>
         <td>{{ d.studentId }}</td>
         <td>{{ d.studentName || '-' }}</td>
         <td>{{ d.fileName || ('文件ID=' + d.fileId) }}</td>
+        <td>{{ d.statusName || '-' }}</td>
         <td>{{ d.note || '-' }}</td>
         <td>{{ d.createdAt || '-' }}</td>
         <td>
+          <select v-model="companyStatusDrafts[d.deliveryId]" :disabled="loading">
+            <option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+          </select>
+          <button @click="updateDeliveryStatus(d)" :disabled="loading" class="mini-btn">更新状态</button>
+          <button @click="createInterview(d)" :disabled="loading" class="mini-btn">安排面试</button>
           <button @click="previewDeliveredResume(d)" :disabled="loading" class="mini-btn">在线查看</button>
           <button @click="downloadDeliveredResume(d)" :disabled="loading" class="mini-btn">下载简历</button>
+          <button @click="loadStatusHistory(d)" :disabled="loading" class="mini-btn">状态历史</button>
+          <button @click="loadInterviewsByDelivery(d)" :disabled="loading" class="mini-btn">面试记录</button>
         </td>
       </tr>
+      <tr v-if="statusHistoryByDelivery[d.deliveryId] && statusHistoryByDelivery[d.deliveryId].length">
+        <td colspan="8">
+          <div class="small-list">
+            <div v-for="h in statusHistoryByDelivery[d.deliveryId]" :key="h.historyId">
+              {{ h.createdAt || '-' }}：{{ h.fromStatusName || '初始' }} -> {{ h.toStatusName || '-' }}（操作人：{{ h.operatorName || h.operatorPersonId }}）
+            </div>
+          </div>
+        </td>
+      </tr>
+      <tr v-if="interviewsByDelivery[d.deliveryId] && interviewsByDelivery[d.deliveryId].length">
+        <td colspan="8">
+          <div class="small-list">
+            <div v-for="i in interviewsByDelivery[d.deliveryId]" :key="i.interviewId">
+              面试 {{ i.interviewTime || '-' }} @ {{ i.location || '-' }}（{{ i.statusName || '-' }}）
+            </div>
+          </div>
+        </td>
+      </tr>
+      </template>
       </tbody>
     </table>
     <div v-else class="empty">暂无学生投递记录。</div>
   </div>
 
-  <div v-else class="empty">管理员暂无独立简历管理页面内容。</div>
+  <div class="panel">
+    <div class="split-header">
+      <div class="panel-title mb-0">通知中心</div>
+      <div>
+        <button @click="loadNotifications" :disabled="loading">刷新</button>
+        <button @click="readAllMyNotifications" :disabled="loading">全部已读</button>
+      </div>
+    </div>
+    <table v-if="notifications.length" class="table-compact">
+      <thead>
+      <tr>
+        <th class="w-90">ID</th>
+        <th class="w-120">类型</th>
+        <th>标题</th>
+        <th>内容</th>
+        <th class="w-180">时间</th>
+        <th class="w-90">操作</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr v-for="n in notifications" :key="n.notificationId">
+        <td>{{ n.notificationId }}</td>
+        <td>{{ n.type }}</td>
+        <td>{{ n.title }}</td>
+        <td>{{ n.content || '-' }}</td>
+        <td>{{ n.createdAt || '-' }}</td>
+        <td>
+          <button v-if="Number(n.isRead) === 0" @click="readOneNotification(n)" :disabled="loading">已读</button>
+          <span v-else>已读</span>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <div v-else class="empty">暂无通知。</div>
+  </div>
+
+  <div v-if="Number(currentUser.style) !== 1 && Number(currentUser.style) !== 3" class="empty">管理员暂无独立简历管理页面内容。</div>
 </div>
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <script type="module" src="/js/pages/resume-page.js"></script>

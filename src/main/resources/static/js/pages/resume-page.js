@@ -1,13 +1,24 @@
 import {clearAuth, ensureAuthed, getAuthHeader, redirectToLogin} from '../common/auth.js';
 import {handleUnauthorized, readErrorText} from '../common/http.js';
 import {
+    ackInterview,
+    createInterview as apiCreateInterview,
     downloadDeliveredResume as apiDownloadDeliveredResume,
     downloadResume as apiDownloadResume,
+    fetchDeliveryInterviews,
+    fetchDeliveryStatusHistory,
+    fetchMyDeliveries,
+    fetchMyInterviews,
+    fetchNotifications,
+    fetchNotificationUnreadCount,
     fetchProfile,
     fetchResumes,
     fetchStuInfo,
     fetchUnitDeliveries,
     previewDeliveredResume as apiPreviewDeliveredResume,
+    readAllNotifications,
+    readNotification,
+    updateDeliveryStatus as apiUpdateDeliveryStatus,
     uploadResume as apiUploadResume
 } from '../students/api.js';
 
@@ -24,10 +35,24 @@ createApp({
       },
       stuInfo: null,
       resumes: [],
+      myDeliveries: [],
+      myInterviews: [],
       resumeFile: null,
       resumeOk: '',
       companyUnitId: null,
-      companyDeliveries: []
+      companyDeliveries: [],
+      statusHistoryByDelivery: {},
+      interviewsByDelivery: {},
+      companyStatusDrafts: {},
+      notifications: [],
+      unreadNotificationCount: 0,
+      statusOptions: [
+        { value: 0, label: '投递中' },
+        { value: 1, label: '已查看' },
+        { value: 2, label: '面试中' },
+        { value: 3, label: '已录用' },
+        { value: 4, label: '已淘汰' }
+      ]
     };
   },
   mounted() {
@@ -55,15 +80,93 @@ createApp({
       if (style === 1) {
         await this.loadStuInfoMe();
         await this.loadResumes();
+        await this.loadMyDeliveries();
+        await this.loadMyInterviews();
+        await this.loadNotifications();
         return;
       }
       if (style === 3) {
         await this.loadCompanyDeliveries();
+        await this.loadNotifications();
         return;
       }
       this.stuInfo = null;
       this.resumes = [];
+      this.myDeliveries = [];
+      this.myInterviews = [];
       this.companyDeliveries = [];
+      this.notifications = [];
+      this.unreadNotificationCount = 0;
+    },
+    async loadMyInterviews() {
+      if (!ensureAuthed()) return;
+      if (Number(this.currentUser.style) !== 1) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await fetchMyInterviews(getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        this.myInterviews = await resp.json();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+        this.myInterviews = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+    async loadNotifications() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const countResp = await fetchNotificationUnreadCount(getAuthHeader());
+        if (handleUnauthorized(countResp)) return;
+        if (countResp.ok) {
+          const countData = await countResp.json();
+          this.unreadNotificationCount = Number(countData.unreadCount || 0);
+        }
+
+        const resp = await fetchNotifications(false, 10, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        this.notifications = await resp.json();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+        this.notifications = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+    async readOneNotification(n) {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await readNotification(n.notificationId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok && resp.status !== 204) throw new Error('HTTP ' + resp.status);
+        await this.loadNotifications();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async readAllMyNotifications() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await readAllNotifications(getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok && resp.status !== 204) throw new Error('HTTP ' + resp.status);
+        await this.loadNotifications();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
     },
     async loadStuInfoMe() {
       if (!ensureAuthed()) return;
@@ -97,6 +200,22 @@ createApp({
       } catch (e) {
         this.error = e.message || '未知错误';
         this.resumes = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+    async loadMyDeliveries() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await fetchMyDeliveries(getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        this.myDeliveries = await resp.json();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+        this.myDeliveries = [];
       } finally {
         this.loading = false;
       }
@@ -176,9 +295,127 @@ createApp({
         }
 
         this.companyDeliveries = await resp.json();
+        this.companyStatusDrafts = {};
+        this.companyDeliveries.forEach((d) => {
+          this.companyStatusDrafts[d.deliveryId] = Number(d.status);
+        });
       } catch (e) {
         this.error = e.message || '未知错误';
         this.companyDeliveries = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+    async updateDeliveryStatus(delivery) {
+      if (!ensureAuthed()) return;
+      const nextStatus = Number(this.companyStatusDrafts[delivery.deliveryId]);
+      if (!Number.isInteger(nextStatus)) {
+        this.error = '请选择有效状态';
+        return;
+      }
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await apiUpdateDeliveryStatus(
+            delivery.deliveryId,
+            { status: nextStatus, remark: '企业更新投递进度' },
+            getAuthHeader()
+        );
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('更新状态失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        const updated = await resp.json();
+        const index = this.companyDeliveries.findIndex((d) => d.deliveryId === delivery.deliveryId);
+        if (index >= 0) {
+          this.companyDeliveries[index] = updated;
+        }
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async loadInterviewsByDelivery(delivery) {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await fetchDeliveryInterviews(delivery.deliveryId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('加载面试安排失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        this.interviewsByDelivery[delivery.deliveryId] = await resp.json();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async createInterview(delivery) {
+      if (!ensureAuthed()) return;
+      const interviewTime = window.prompt('请输入面试时间（示例：2026-03-20T14:30:00）');
+      if (!interviewTime) return;
+      const location = window.prompt('请输入面试地点');
+      if (!location) return;
+      const note = window.prompt('请输入面试备注（可选）') || '';
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await apiCreateInterview(
+            delivery.deliveryId,
+            { interviewTime, location, note },
+            getAuthHeader()
+        );
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('安排面试失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        await this.loadInterviewsByDelivery(delivery);
+        await this.loadNotifications();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async ackOneInterview(interview) {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await ackInterview(interview.interviewId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('确认面试失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        await this.loadMyInterviews();
+        await this.loadNotifications();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async loadStatusHistory(delivery) {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await fetchDeliveryStatusHistory(delivery.deliveryId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('加载状态历史失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        this.statusHistoryByDelivery[delivery.deliveryId] = await resp.json();
+      } catch (e) {
+        this.error = e.message || '未知错误';
       } finally {
         this.loading = false;
       }

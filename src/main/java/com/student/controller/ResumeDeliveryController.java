@@ -3,10 +3,7 @@ package com.student.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.student.entity.*;
 import com.student.security.PersonPrincipal;
-import com.student.service.FilesService;
-import com.student.service.PersonService;
-import com.student.service.ResumeDeliveryService;
-import com.student.service.UnitService;
+import com.student.service.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -34,8 +31,12 @@ public class ResumeDeliveryController {
 
     private final ResumeDeliveryService resumeDeliveryService;
     private final FilesService filesService;
-    private final UnitService unitService;
     private final PersonService personService;
+    private final AccessGuardService accessGuardService;
+    private final ResumeDeliveryStatusHistoryService historyService;
+    private final NotificationService notificationService;
+    private final JobPostService jobPostService;
+    private final JobBehaviorService jobBehaviorService;
 
     @Value("${app.files.upload-dir:uploads}")
     private String uploadDir;
@@ -43,17 +44,26 @@ public class ResumeDeliveryController {
     public ResumeDeliveryController(
             ResumeDeliveryService resumeDeliveryService,
             FilesService filesService,
-            UnitService unitService,
-            PersonService personService
+            PersonService personService,
+            AccessGuardService accessGuardService,
+            ResumeDeliveryStatusHistoryService historyService,
+            NotificationService notificationService,
+            JobPostService jobPostService,
+            JobBehaviorService jobBehaviorService
     ) {
         this.resumeDeliveryService = resumeDeliveryService;
         this.filesService = filesService;
-        this.unitService = unitService;
         this.personService = personService;
+        this.accessGuardService = accessGuardService;
+        this.historyService = historyService;
+        this.notificationService = notificationService;
+        this.jobPostService = jobPostService;
+        this.jobBehaviorService = jobBehaviorService;
     }
 
     public record CreateDeliveryRequest(
             @NotNull(message = "文件ID不能为空") Integer fileId,
+            Integer jobId,
             @Size(max = 500, message = "备注最多500字") String note
     ) {
     }
@@ -67,6 +77,7 @@ public class ResumeDeliveryController {
             String fileName,
             String note,
             Integer status,
+            String statusName,
             LocalDateTime createdAt
     ) {
         public static DeliveryResponse from(ResumeDelivery d, Files f, Person p) {
@@ -79,7 +90,44 @@ public class ResumeDeliveryController {
                     f == null ? null : f.getFileName(),
                     d.getNote(),
                     d.getStatus(),
+                    ResumeDeliveryStatus.labelOf(d.getStatus()),
                     d.getCreatedAt()
+            );
+        }
+    }
+
+    public record UpdateDeliveryStatusRequest(
+            @NotNull(message = "状态不能为空") Integer status,
+            @Size(max = 500, message = "备注最多500字") String remark
+    ) {
+    }
+
+    public record DeliveryStatusHistoryResponse(
+            Integer historyId,
+            Integer deliveryId,
+            Integer fromStatus,
+            String fromStatusName,
+            Integer toStatus,
+            String toStatusName,
+            Integer operatorPersonId,
+            String operatorName,
+            Integer operatorStyle,
+            String remark,
+            LocalDateTime createdAt
+    ) {
+        public static DeliveryStatusHistoryResponse from(ResumeDeliveryStatusHistory history, Person operator) {
+            return new DeliveryStatusHistoryResponse(
+                    history.getHistoryId(),
+                    history.getDeliveryId(),
+                    history.getFromStatus(),
+                    ResumeDeliveryStatus.labelOf(history.getFromStatus()),
+                    history.getToStatus(),
+                    ResumeDeliveryStatus.labelOf(history.getToStatus()),
+                    history.getOperatorPersonId(),
+                    operator == null ? null : operator.getName(),
+                    history.getOperatorStyle(),
+                    history.getRemark(),
+                    history.getCreatedAt()
             );
         }
     }
@@ -93,14 +141,8 @@ public class ResumeDeliveryController {
     ) {
         Integer studentId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
-        if (style == null || style != PersonStyle.STUDENT) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可投递简历");
-        }
-
-        Unit unit = unitService.getById(unitId);
-        if (unit == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "企业不存在");
-        }
+        accessGuardService.requireStudentRole(style, "仅学生可投递简历");
+        accessGuardService.requireUnit(unitId, "企业不存在");
 
         Files resumeFile = filesService.getOne(new LambdaQueryWrapper<Files>()
                 .eq(Files::getFileId, req.fileId())
@@ -123,10 +165,12 @@ public class ResumeDeliveryController {
         delivery.setUnitId(unitId);
         delivery.setFileId(req.fileId());
         delivery.setNote(req.note());
-        delivery.setStatus(0);
+        delivery.setStatus(ResumeDeliveryStatus.DELIVERING);
         delivery.setCreatedAt(LocalDateTime.now());
         delivery.setUpdatedAt(LocalDateTime.now());
         resumeDeliveryService.save(delivery);
+        appendStatusHistory(delivery, null, ResumeDeliveryStatus.DELIVERING, studentId, style, "学生发起投递");
+        appendDeliverBehavior(studentId, unitId, req.jobId());
 
         Person student = personService.getById(studentId);
         return DeliveryResponse.from(delivery, resumeFile, student);
@@ -136,9 +180,7 @@ public class ResumeDeliveryController {
     public List<DeliveryResponse> myDeliveries(@AuthenticationPrincipal PersonPrincipal principal) {
         Integer studentId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
-        if (style == null || style != PersonStyle.STUDENT) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可查看我的投递");
-        }
+        accessGuardService.requireStudentRole(style, "仅学生可查看我的投递");
 
         Person student = personService.getById(studentId);
         return resumeDeliveryService.list(new LambdaQueryWrapper<ResumeDelivery>()
@@ -152,26 +194,78 @@ public class ResumeDeliveryController {
                 .toList();
     }
 
+    @PatchMapping("/deliveries/{deliveryId}/status")
+    public DeliveryResponse updateStatus(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @PathVariable("deliveryId") Integer deliveryId,
+            @Valid @RequestBody UpdateDeliveryStatusRequest req
+    ) {
+        ResumeDelivery delivery = requireDelivery(deliveryId);
+        Unit unit = accessGuardService.requireUnit(delivery.getUnitId(), "企业不存在");
+
+        Integer personId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        accessGuardService.requireAdminOrUnitOwner(style, personId, unit, "仅管理员或企业所属账号可更新投递状态");
+
+        if (!ResumeDeliveryStatus.isValid(req.status())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "投递状态不合法");
+        }
+        Integer fromStatus = delivery.getStatus();
+        Integer toStatus = req.status();
+        if (!isAllowedTransition(fromStatus, toStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不允许的状态流转");
+        }
+        if (!toStatus.equals(fromStatus)) {
+            delivery.setStatus(toStatus);
+            delivery.setUpdatedAt(LocalDateTime.now());
+            resumeDeliveryService.updateById(delivery);
+            appendStatusHistory(delivery, fromStatus, toStatus, personId, style, req.remark());
+            createNotification(
+                    delivery.getStudentId(),
+                    NotificationType.DELIVERY_STATUS_CHANGED,
+                    "投递状态更新",
+                    "你的投递状态已更新为：" + ResumeDeliveryStatus.labelOf(toStatus),
+                    "DELIVERY",
+                    delivery.getDeliveryId()
+            );
+        }
+
+        Files f = filesService.getById(delivery.getFileId());
+        Person p = personService.getById(delivery.getStudentId());
+        return DeliveryResponse.from(delivery, f, p);
+    }
+
+    @GetMapping("/deliveries/{deliveryId}/status-history")
+    public List<DeliveryStatusHistoryResponse> statusHistory(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @PathVariable("deliveryId") Integer deliveryId
+    ) {
+        ResumeDelivery delivery = requireDelivery(deliveryId);
+        Unit unit = accessGuardService.requireUnit(delivery.getUnitId(), "企业不存在");
+
+        Integer personId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        accessGuardService.requireDeliveryAccess(style, personId, delivery, unit, "无权限查看该投递状态历史");
+
+        return historyService.list(new LambdaQueryWrapper<ResumeDeliveryStatusHistory>()
+                        .eq(ResumeDeliveryStatusHistory::getDeliveryId, deliveryId)
+                        .orderByAsc(ResumeDeliveryStatusHistory::getCreatedAt)
+                        .orderByAsc(ResumeDeliveryStatusHistory::getHistoryId))
+                .stream()
+                .map(h -> DeliveryStatusHistoryResponse.from(h, personService.getById(h.getOperatorPersonId())))
+                .toList();
+    }
+
     @GetMapping("/units/{unitId}/deliveries")
     public List<DeliveryResponse> listByUnit(
             @AuthenticationPrincipal PersonPrincipal principal,
             @PathVariable("unitId") Integer unitId
     ) {
-        Unit unit = unitService.getById(unitId);
-        if (unit == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "企业不存在");
-        }
+        Unit unit = accessGuardService.requireUnit(unitId, "企业不存在");
 
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
-        boolean isAdmin = style != null && style == PersonStyle.ADMIN;
-        boolean isCompanyOwner = style != null
-                && style == PersonStyle.COMPANY
-                && unit.getOwnerPersonId() != null
-                && unit.getOwnerPersonId().equals(personId);
-        if (!isAdmin && !isCompanyOwner) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员或企业所属账号可查看投递记录");
-        }
+        accessGuardService.requireAdminOrUnitOwner(style, personId, unit, "仅管理员或企业所属账号可查看投递记录");
 
         return resumeDeliveryService.list(new LambdaQueryWrapper<ResumeDelivery>()
                         .eq(ResumeDelivery::getUnitId, unitId)
@@ -195,22 +289,11 @@ public class ResumeDeliveryController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "投递记录不存在");
         }
 
-        Unit unit = unitService.getById(delivery.getUnitId());
-        if (unit == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "企业不存在");
-        }
+        Unit unit = accessGuardService.requireUnit(delivery.getUnitId(), "企业不存在");
 
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
-        boolean isOwnerStudent = delivery.getStudentId().equals(personId);
-        boolean isAdmin = style != null && style == PersonStyle.ADMIN;
-        boolean isCompanyOwner = style != null
-                && style == PersonStyle.COMPANY
-                && unit.getOwnerPersonId() != null
-                && unit.getOwnerPersonId().equals(personId);
-        if (!isOwnerStudent && !isAdmin && !isCompanyOwner) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权限下载该简历");
-        }
+        accessGuardService.requireDeliveryAccess(style, personId, delivery, unit, "无权限下载该简历");
 
         Files record = filesService.getOne(new LambdaQueryWrapper<Files>()
                 .eq(Files::getFileId, delivery.getFileId())
@@ -256,22 +339,11 @@ public class ResumeDeliveryController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "投递记录不存在");
         }
 
-        Unit unit = unitService.getById(delivery.getUnitId());
-        if (unit == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "企业不存在");
-        }
+        Unit unit = accessGuardService.requireUnit(delivery.getUnitId(), "企业不存在");
 
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
-        boolean isOwnerStudent = delivery.getStudentId().equals(personId);
-        boolean isAdmin = style != null && style == PersonStyle.ADMIN;
-        boolean isCompanyOwner = style != null
-                && style == PersonStyle.COMPANY
-                && unit.getOwnerPersonId() != null
-                && unit.getOwnerPersonId().equals(personId);
-        if (!isOwnerStudent && !isAdmin && !isCompanyOwner) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权限查看该简历");
-        }
+        accessGuardService.requireDeliveryAccess(style, personId, delivery, unit, "无权限查看该简历");
 
         Files record = filesService.getOne(new LambdaQueryWrapper<Files>()
                 .eq(Files::getFileId, delivery.getFileId())
@@ -314,5 +386,91 @@ public class ResumeDeliveryController {
         headers.setContentType(mediaType);
         headers.set(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + encoded);
         return new ResponseEntity<>(bytes, headers, HttpStatus.OK);
+    }
+
+    private ResumeDelivery requireDelivery(Integer deliveryId) {
+        ResumeDelivery delivery = resumeDeliveryService.getById(deliveryId);
+        if (delivery == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "投递记录不存在");
+        }
+        return delivery;
+    }
+
+    private void appendStatusHistory(
+            ResumeDelivery delivery,
+            Integer fromStatus,
+            Integer toStatus,
+            Integer operatorPersonId,
+            Integer operatorStyle,
+            String remark
+    ) {
+        ResumeDeliveryStatusHistory history = new ResumeDeliveryStatusHistory();
+        history.setDeliveryId(delivery.getDeliveryId());
+        history.setFromStatus(fromStatus);
+        history.setToStatus(toStatus);
+        history.setOperatorPersonId(operatorPersonId);
+        history.setOperatorStyle(operatorStyle);
+        history.setRemark(remark);
+        history.setCreatedAt(LocalDateTime.now());
+        historyService.save(history);
+    }
+
+    private boolean isAllowedTransition(Integer fromStatus, Integer toStatus) {
+        if (fromStatus == null) {
+            return toStatus != null;
+        }
+        if (fromStatus.equals(toStatus)) {
+            return true;
+        }
+        return switch (fromStatus) {
+            case ResumeDeliveryStatus.DELIVERING ->
+                    toStatus == ResumeDeliveryStatus.VIEWED || toStatus == ResumeDeliveryStatus.REJECTED;
+            case ResumeDeliveryStatus.VIEWED ->
+                    toStatus == ResumeDeliveryStatus.INTERVIEWING || toStatus == ResumeDeliveryStatus.REJECTED;
+            case ResumeDeliveryStatus.INTERVIEWING ->
+                    toStatus == ResumeDeliveryStatus.HIRED || toStatus == ResumeDeliveryStatus.REJECTED;
+            case ResumeDeliveryStatus.HIRED, ResumeDeliveryStatus.REJECTED -> false;
+            default -> false;
+        };
+    }
+
+    private void createNotification(
+            Integer personId,
+            String type,
+            String title,
+            String content,
+            String refType,
+            Integer refId
+    ) {
+        if (personId == null) {
+            return;
+        }
+        Notification n = new Notification();
+        n.setPersonId(personId);
+        n.setType(type);
+        n.setTitle(title);
+        n.setContent(content);
+        n.setIsRead(0);
+        n.setRefType(refType);
+        n.setRefId(refId);
+        n.setCreatedAt(LocalDateTime.now());
+        notificationService.save(n);
+    }
+
+    private void appendDeliverBehavior(Integer studentId, Integer unitId, Integer jobId) {
+        JobBehavior behavior = new JobBehavior();
+        behavior.setStudentId(studentId);
+        behavior.setUnitId(unitId);
+        behavior.setBehaviorType(JobBehaviorType.DELIVER);
+        behavior.setSource("DELIVERY");
+        behavior.setCreatedAt(LocalDateTime.now());
+
+        if (jobId != null) {
+            JobPost job = jobPostService.getById(jobId);
+            if (job != null && unitId.equals(job.getUnitId())) {
+                behavior.setJobId(jobId);
+            }
+        }
+        jobBehaviorService.save(behavior);
     }
 }

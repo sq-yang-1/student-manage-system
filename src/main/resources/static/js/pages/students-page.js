@@ -42,13 +42,18 @@ createApp({
       companyConversations: [],
       companyConversationKeyword: '',
       companyPollTimer: null,
-      companyVisibilityHandler: null
+      companyVisibilityHandler: null,
+      pendingUnitId: null,
+      pendingJobId: null
     };
   },
   mounted() {
     if (!ensureAuthed()) return;
     this.currentUser.name = localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
+    const sp = new URLSearchParams(window.location.search || '');
+    this.pendingUnitId = Number(sp.get('unitId') || 0) || null;
+    this.pendingJobId = Number(sp.get('jobId') || 0) || null;
     if (Number(this.currentUser.style) === 3) {
       this.loadCompanyUnitId();
       this.bindVisibilityPolling();
@@ -173,6 +178,7 @@ createApp({
           this.companyMessages = [];
           this.companyNewMessage = '';
           this.companyConversations = [];
+          await this.openPendingUnitIfAny();
         } else {
           this.students = data;
           this.units = [];
@@ -199,6 +205,13 @@ createApp({
       } finally {
         this.loading = false;
       }
+    },
+    async openPendingUnitIfAny() {
+      if (Number(this.currentUser.style) !== 1) return;
+      if (!this.pendingUnitId || !Array.isArray(this.units) || !this.units.length) return;
+      const unit = this.units.find(u => Number(u.unitId) === Number(this.pendingUnitId));
+      if (!unit) return;
+      await this.loadUnitDetail(unit);
     },
     async loadUnitDetail(unit) {
       if (!ensureAuthed()) return;
@@ -406,6 +419,7 @@ createApp({
       try {
         const resp = await apiDeliverResume(this.selectedUnit.unitId, {
           fileId,
+          jobId: this.pendingJobId || null,
           note: this.deliveryForm.note ? this.deliveryForm.note.trim() : ''
         }, getAuthHeader());
         if (handleUnauthorized(resp)) return;
@@ -417,6 +431,7 @@ createApp({
         const data = await resp.json();
         this.deliveryOk = '投递成功：' + (data.fileName || '简历') + ' 已投递到 ' + this.selectedUnit.unitName;
         this.deliveryForm.note = '';
+        this.pendingJobId = null;
       } catch (e) {
         this.error = e.message || '未知错误';
       } finally {

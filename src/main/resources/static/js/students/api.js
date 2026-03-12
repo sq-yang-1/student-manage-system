@@ -76,6 +76,73 @@ export async function fetchUnitDeliveries(unitId, headers) {
   return await fetch('/api/v1/units/' + unitId + '/deliveries', { headers });
 }
 
+export async function fetchMyDeliveries(headers) {
+  return await fetch('/api/v1/deliveries/my', { headers });
+}
+
+export async function updateDeliveryStatus(deliveryId, payload, headers) {
+  return await fetch('/api/v1/deliveries/' + deliveryId + '/status', {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function fetchDeliveryStatusHistory(deliveryId, headers) {
+  return await fetch('/api/v1/deliveries/' + deliveryId + '/status-history', { headers });
+}
+
+export async function createInterview(deliveryId, payload, headers) {
+  return await fetch('/api/v1/deliveries/' + deliveryId + '/interviews', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function fetchDeliveryInterviews(deliveryId, headers) {
+  return await fetch('/api/v1/deliveries/' + deliveryId + '/interviews', { headers });
+}
+
+export async function fetchMyInterviews(headers) {
+  return await fetch('/api/v1/interviews/my', { headers });
+}
+
+export async function ackInterview(interviewId, headers) {
+  return await fetch('/api/v1/interviews/' + interviewId + '/ack', {
+    method: 'PATCH',
+    headers
+  });
+}
+
+export async function fetchNotifications(unreadOnly, limit, headers) {
+  return await fetch('/api/v1/notifications?unreadOnly=' + (unreadOnly ? 'true' : 'false') + '&limit=' + limit, { headers });
+}
+
+export async function fetchNotificationUnreadCount(headers) {
+  return await fetch('/api/v1/notifications/unread-count', { headers });
+}
+
+export async function readNotification(notificationId, headers) {
+  return await fetch('/api/v1/notifications/' + notificationId + '/read', {
+    method: 'PATCH',
+    headers
+  });
+}
+
+export async function readAllNotifications(headers) {
+  return await fetch('/api/v1/notifications/read-all', {
+    method: 'PATCH',
+    headers
+  });
+}
+
 export async function downloadDeliveredResume(deliveryId, headers) {
   return await fetch('/api/v1/deliveries/' + deliveryId + '/resume/download', { headers });
 }
@@ -112,6 +179,32 @@ export async function deleteJob(jobId, headers) {
 
 export async function fetchJobRecommendations(limit, headers) {
   return await fetch('/api/v1/jobs/recommendations?limit=' + limit, { headers });
+}
+
+export async function trackRecommendationExposures(jobIds, headers) {
+  return await fetch('/api/v1/jobs/recommendations/exposures', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify({ jobIds })
+  });
+}
+
+export async function trackJobBehavior(jobId, behaviorType, source, sourceRank, headers) {
+  return await fetch('/api/v1/jobs/' + jobId + '/behavior', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...headers
+    },
+    body: JSON.stringify({ behaviorType, source, sourceRank })
+  });
+}
+
+export async function fetchRecommendationReport(headers) {
+  return await fetch('/api/v1/jobs/recommendations/report', { headers });
 }
 
 export async function fetchMyJobPreference(headers) {

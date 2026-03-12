@@ -7,9 +7,9 @@ import com.student.entity.PersonStyle;
 import com.student.entity.StudentUnitMessage;
 import com.student.entity.Unit;
 import com.student.security.PersonPrincipal;
+import com.student.service.AccessGuardService;
 import com.student.service.PersonService;
 import com.student.service.StudentUnitMessageService;
-import com.student.service.UnitService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
@@ -28,13 +28,17 @@ import java.util.Map;
 public class MessageController {
 
     private final StudentUnitMessageService messageService;
-    private final UnitService unitService;
     private final PersonService personService;
+    private final AccessGuardService accessGuardService;
 
-    public MessageController(StudentUnitMessageService messageService, UnitService unitService, PersonService personService) {
+    public MessageController(
+            StudentUnitMessageService messageService,
+            PersonService personService,
+            AccessGuardService accessGuardService
+    ) {
         this.messageService = messageService;
-        this.unitService = unitService;
         this.personService = personService;
+        this.accessGuardService = accessGuardService;
     }
 
     public record MessageResponse(
@@ -84,12 +88,10 @@ public class MessageController {
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
 
-        Unit unit = unitService.getById(unitId);
-        if (unit == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "单位不存在");
-        }
+        Unit unit = accessGuardService.requireUnit(unitId, "单位不存在");
 
         // 判断当前是否为该单位所属企业账号：基于 Unit.OwnerPersonID 精确关联
+        boolean isAdmin = style != null && style == PersonStyle.ADMIN;
         boolean isCompanyOwner = unit.getOwnerPersonId() != null
                 && unit.getOwnerPersonId().equals(personId);
 
@@ -98,12 +100,13 @@ public class MessageController {
                 .orderByDesc(StudentUnitMessage::getCreatedAt);
 
         // 企业账号可以按 studentId 查看指定学生会话，不传则返回全部
-        if (isCompanyOwner) {
+        if (isCompanyOwner || isAdmin) {
             if (studentId != null) {
                 wrapper.eq(StudentUnitMessage::getStudentId, studentId);
             }
         } else {
             // 非企业所属账号（学生）只能看自己的会话
+            accessGuardService.requireStudentRole(style, "仅学生或企业/管理员可查看会话");
             wrapper.eq(StudentUnitMessage::getStudentId, personId);
         }
 
@@ -132,17 +135,8 @@ public class MessageController {
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
 
-        Unit unit = unitService.getById(unitId);
-        if (unit == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "单位不存在");
-        }
-
-        boolean isAdmin = style != null && style == PersonStyle.ADMIN;
-        boolean isCompanyOwner = unit.getOwnerPersonId() != null
-                && unit.getOwnerPersonId().equals(personId);
-        if (!isAdmin && !isCompanyOwner) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅管理员或单位所属企业可查看会话");
-        }
+        Unit unit = accessGuardService.requireUnit(unitId, "单位不存在");
+        accessGuardService.requireAdminOrUnitOwner(style, personId, unit, "仅管理员或单位所属企业可查看会话");
 
         List<StudentUnitMessage> list = messageService.list(new LambdaQueryWrapper<StudentUnitMessage>()
                 .eq(StudentUnitMessage::getUnitId, unitId)
@@ -199,29 +193,21 @@ public class MessageController {
             @Valid @RequestBody CreateMessageRequest req
     ) {
         Integer personId = principal.getPerson().getPersonId();
-        Unit unit = unitService.getById(unitId);
-        if (unit == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "单位不存在");
-        }
+        Unit unit = accessGuardService.requireUnit(unitId, "单位不存在");
 
         Integer style = principal.getPerson().getStyle();
         boolean isCompany = style != null && style == PersonStyle.COMPANY;
         Integer targetStudentId;
         if (isCompany) {
-            boolean isCompanyOwner = unit.getOwnerPersonId() != null && unit.getOwnerPersonId().equals(personId);
-            if (!isCompanyOwner) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "企业账号只能向所属单位发送消息");
-            }
+            accessGuardService.requireUnitOwner(style, personId, unit, "企业账号只能向所属单位发送消息");
             if (req.studentId() == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "企业发送消息时必须指定 studentId");
             }
-            Person student = personService.getById(req.studentId());
-            if (student == null || student.getStyle() == null || student.getStyle() != PersonStyle.STUDENT) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "studentId 无效");
-            }
+            accessGuardService.requireStudentPerson(req.studentId(), "studentId 无效");
             targetStudentId = req.studentId();
         } else {
             // 学生账号只能使用自己的学生ID
+            accessGuardService.requireStudentRole(style, "仅学生或企业可发送消息");
             targetStudentId = personId;
         }
 

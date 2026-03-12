@@ -5,6 +5,10 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS `StudentUnitMessage`;
+DROP TABLE IF EXISTS `JobBehavior`;
+DROP TABLE IF EXISTS `Notification`;
+DROP TABLE IF EXISTS `Interview`;
+DROP TABLE IF EXISTS `ResumeDeliveryStatusHistory`;
 DROP TABLE IF EXISTS `ResumeDelivery`;
 DROP TABLE IF EXISTS `JobPost`;
 DROP TABLE IF EXISTS `Files`;
@@ -110,7 +114,7 @@ CREATE TABLE `ResumeDelivery` (
     `UnitID` INT NOT NULL,
     `FileID` INT NOT NULL,
     `Note` VARCHAR(500) NULL,
-    `Status` INT NOT NULL DEFAULT 0 COMMENT '0已投递',
+    `Status` INT NOT NULL DEFAULT 0 COMMENT '0投递中,1已查看,2面试中,3已录用,4已淘汰',
     `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `UpdatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`DeliveryID`),
@@ -129,6 +133,106 @@ CREATE TABLE `ResumeDelivery` (
     CONSTRAINT `fk_delivery_file`
         FOREIGN KEY (`FileID`) REFERENCES `Files` (`FileID`)
         ON DELETE CASCADE
+        ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `ResumeDeliveryStatusHistory` (
+    `HistoryID` INT NOT NULL AUTO_INCREMENT,
+    `DeliveryID` INT NOT NULL,
+    `FromStatus` INT NULL,
+    `ToStatus` INT NOT NULL,
+    `OperatorPersonID` INT NOT NULL,
+    `OperatorStyle` INT NULL,
+    `Remark` VARCHAR(500) NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`HistoryID`),
+    KEY `idx_history_delivery` (`DeliveryID`),
+    KEY `idx_history_created` (`CreatedAt`),
+    CONSTRAINT `fk_history_delivery`
+        FOREIGN KEY (`DeliveryID`) REFERENCES `ResumeDelivery` (`DeliveryID`)
+        ON DELETE CASCADE
+        ON UPDATE RESTRICT,
+    CONSTRAINT `fk_history_operator`
+        FOREIGN KEY (`OperatorPersonID`) REFERENCES `Person` (`PersonID`)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `Interview` (
+    `InterviewID` INT NOT NULL AUTO_INCREMENT,
+    `DeliveryID` INT NOT NULL,
+    `UnitID` INT NOT NULL,
+    `StudentID` INT NOT NULL,
+    `InterviewTime` DATETIME NOT NULL,
+    `Location` VARCHAR(255) NOT NULL,
+    `Note` VARCHAR(500) NULL,
+    `Status` INT NOT NULL DEFAULT 0 COMMENT '0待确认,1已确认',
+    `StudentAckAt` DATETIME NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `UpdatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`InterviewID`),
+    KEY `idx_interview_delivery` (`DeliveryID`),
+    KEY `idx_interview_unit` (`UnitID`),
+    KEY `idx_interview_student` (`StudentID`),
+    KEY `idx_interview_time` (`InterviewTime`),
+    CONSTRAINT `fk_interview_delivery`
+        FOREIGN KEY (`DeliveryID`) REFERENCES `ResumeDelivery` (`DeliveryID`)
+        ON DELETE CASCADE
+        ON UPDATE RESTRICT,
+    CONSTRAINT `fk_interview_unit`
+        FOREIGN KEY (`UnitID`) REFERENCES `Unit` (`UnitID`)
+        ON DELETE CASCADE
+        ON UPDATE RESTRICT,
+    CONSTRAINT `fk_interview_student`
+        FOREIGN KEY (`StudentID`) REFERENCES `Person` (`PersonID`)
+        ON DELETE CASCADE
+        ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `Notification` (
+    `NotificationID` INT NOT NULL AUTO_INCREMENT,
+    `PersonID` INT NOT NULL,
+    `Type` VARCHAR(64) NOT NULL,
+    `Title` VARCHAR(128) NOT NULL,
+    `Content` VARCHAR(1000) NULL,
+    `IsRead` INT NOT NULL DEFAULT 0,
+    `RefType` VARCHAR(64) NULL,
+    `RefID` INT NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `ReadAt` DATETIME NULL,
+    PRIMARY KEY (`NotificationID`),
+    KEY `idx_notification_person_read` (`PersonID`, `IsRead`),
+    KEY `idx_notification_created` (`CreatedAt`),
+    CONSTRAINT `fk_notification_person`
+        FOREIGN KEY (`PersonID`) REFERENCES `Person` (`PersonID`)
+        ON DELETE CASCADE
+        ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `JobBehavior` (
+    `BehaviorID` INT NOT NULL AUTO_INCREMENT,
+    `StudentID` INT NOT NULL,
+    `JobID` INT NULL,
+    `UnitID` INT NULL,
+    `BehaviorType` VARCHAR(32) NOT NULL COMMENT 'EXPOSURE/CLICK/DELIVER',
+    `Source` VARCHAR(64) NULL COMMENT '如 RECOMMEND',
+    `SourceRank` INT NULL,
+    `CreatedAt` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`BehaviorID`),
+    KEY `idx_job_behavior_student_time` (`StudentID`, `CreatedAt`),
+    KEY `idx_job_behavior_job_type` (`JobID`, `BehaviorType`),
+    KEY `idx_job_behavior_unit_type` (`UnitID`, `BehaviorType`),
+    CONSTRAINT `fk_job_behavior_student`
+        FOREIGN KEY (`StudentID`) REFERENCES `Person` (`PersonID`)
+        ON DELETE CASCADE
+        ON UPDATE RESTRICT,
+    CONSTRAINT `fk_job_behavior_job`
+        FOREIGN KEY (`JobID`) REFERENCES `JobPost` (`JobID`)
+        ON DELETE SET NULL
+        ON UPDATE RESTRICT,
+    CONSTRAINT `fk_job_behavior_unit`
+        FOREIGN KEY (`UnitID`) REFERENCES `Unit` (`UnitID`)
+        ON DELETE SET NULL
         ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

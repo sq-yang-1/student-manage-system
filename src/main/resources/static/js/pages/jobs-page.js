@@ -7,6 +7,9 @@ import {
     fetchJobs,
     fetchMyJobPreference,
     fetchMyJobs,
+    fetchRecommendationReport,
+    trackJobBehavior,
+    trackRecommendationExposures,
     updateMyJobPreference
 } from '../students/api.js';
 
@@ -33,6 +36,7 @@ createApp({
       },
       prefOk: '',
       recommendations: [],
+      recommendationReport: null,
       jobs: [],
       jobForm: {
         unitId: null,
@@ -78,6 +82,7 @@ createApp({
       if (style === 1) {
         await this.loadPreference();
         await this.loadRecommendations();
+        await this.loadRecommendationReport();
         return;
       }
       if (style === 2 || style === 3) {
@@ -155,12 +160,45 @@ createApp({
           throw new Error('加载推荐失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
         }
         this.recommendations = await resp.json();
+        await this.trackExposures();
       } catch (e) {
         this.error = e.message || '未知错误';
         this.recommendations = [];
       } finally {
         this.loading = false;
       }
+    },
+    async trackExposures() {
+      if (!ensureAuthed()) return;
+      if (!this.recommendations || !this.recommendations.length) return;
+      const jobIds = this.recommendations.map(item => item.job && item.job.jobId).filter(Boolean);
+      if (!jobIds.length) return;
+      try {
+        await trackRecommendationExposures(jobIds, getAuthHeader());
+      } catch (e) {
+      }
+    },
+    async loadRecommendationReport() {
+      if (!ensureAuthed()) return;
+      try {
+        const resp = await fetchRecommendationReport(getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) return;
+        this.recommendationReport = await resp.json();
+      } catch (e) {
+        this.recommendationReport = null;
+      }
+    },
+    async goDeliverFromRecommendation(item, index) {
+      if (!ensureAuthed()) return;
+      try {
+        await trackJobBehavior(item.job.jobId, 'CLICK', 'RECOMMEND', index + 1, getAuthHeader());
+      } catch (e) {
+      }
+      const unitId = item.job && item.job.unitId;
+      const jobId = item.job && item.job.jobId;
+      if (!unitId || !jobId) return;
+      window.location.href = '/students.html?unitId=' + encodeURIComponent(unitId) + '&jobId=' + encodeURIComponent(jobId);
     },
     async loadMyJobs() {
       if (!ensureAuthed()) return;

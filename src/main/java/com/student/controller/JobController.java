@@ -13,10 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api/v1/jobs")
@@ -27,19 +24,25 @@ public class JobController {
     private final GetJobInfoService getJobInfoService;
     private final ResumeDeliveryService resumeDeliveryService;
     private final StudentUnitMessageService messageService;
+    private final AccessGuardService accessGuardService;
+    private final JobBehaviorService jobBehaviorService;
 
     public JobController(
             JobPostService jobPostService,
             UnitService unitService,
             GetJobInfoService getJobInfoService,
             ResumeDeliveryService resumeDeliveryService,
-            StudentUnitMessageService messageService
+            StudentUnitMessageService messageService,
+            AccessGuardService accessGuardService,
+            JobBehaviorService jobBehaviorService
     ) {
         this.jobPostService = jobPostService;
         this.unitService = unitService;
         this.getJobInfoService = getJobInfoService;
         this.resumeDeliveryService = resumeDeliveryService;
         this.messageService = messageService;
+        this.accessGuardService = accessGuardService;
+        this.jobBehaviorService = jobBehaviorService;
     }
 
     public record JobPostResponse(
@@ -74,10 +77,39 @@ public class JobController {
         }
     }
 
+    public record ReasonWeightResponse(
+            String reason,
+            Integer weight
+    ) {
+    }
+
     public record RecommendJobResponse(
             Integer score,
             List<String> reasons,
+            List<ReasonWeightResponse> reasonWeights,
             JobPostResponse job
+    ) {
+    }
+
+    public record TrackExposureRequest(
+            @NotEmpty(message = "jobIds 不能为空") List<Integer> jobIds
+    ) {
+    }
+
+    public record TrackBehaviorRequest(
+            @NotBlank(message = "行为类型不能为空") String behaviorType,
+            String source,
+            Integer sourceRank
+    ) {
+    }
+
+    public record RecommendationReportResponse(
+            Long exposures,
+            Long clicks,
+            Long delivers,
+            Double ctr,
+            Double cvr,
+            List<String> topClickedJobs
     ) {
     }
 
@@ -113,15 +145,13 @@ public class JobController {
     public List<JobPostResponse> myJobs(@AuthenticationPrincipal PersonPrincipal principal) {
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
-        if (style == null || (style != PersonStyle.COMPANY && style != PersonStyle.ADMIN)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅企业或管理员可查看企业岗位");
-        }
+        accessGuardService.requireCompanyOrAdmin(style, "仅企业或管理员可查看企业岗位");
 
         if (style == PersonStyle.ADMIN) {
             return list(true);
         }
 
-        Unit unit = findOwnedUnit(personId);
+        Unit unit = accessGuardService.requireOwnedUnit(personId, "当前企业账号未绑定单位信息");
         return jobPostService.list(new LambdaQueryWrapper<JobPost>()
                         .eq(JobPost::getUnitId, unit.getUnitId())
                         .orderByDesc(JobPost::getCreatedAt))
@@ -138,9 +168,7 @@ public class JobController {
     ) {
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
-        if (style == null || (style != PersonStyle.COMPANY && style != PersonStyle.ADMIN)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅企业或管理员可发布岗位");
-        }
+        accessGuardService.requireCompanyOrAdmin(style, "仅企业或管理员可发布岗位");
 
         Unit unit;
         if (style == PersonStyle.ADMIN) {
@@ -152,7 +180,7 @@ public class JobController {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "企业不存在");
             }
         } else {
-            unit = findOwnedUnit(personId);
+            unit = accessGuardService.requireOwnedUnit(personId, "当前企业账号未绑定单位信息");
         }
 
         Integer salaryMin = req.salaryMin();
@@ -202,7 +230,7 @@ public class JobController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅企业或管理员可删除岗位");
         }
 
-        Unit unit = findOwnedUnit(personId);
+        Unit unit = accessGuardService.requireOwnedUnit(personId, "当前企业账号未绑定单位信息");
         if (!unit.getUnitId().equals(job.getUnitId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅可删除本企业岗位");
         }
@@ -255,17 +283,20 @@ public class JobController {
 
             int score = 0;
             List<String> reasons = new ArrayList<>();
+            List<ReasonWeightResponse> reasonWeights = new ArrayList<>();
 
             String prefCity = pref == null ? null : pref.getWorkCity();
             if (hasText(prefCity) && containsIgnoreCase(job.getCity(), prefCity)) {
                 score += 30;
                 reasons.add("期望城市匹配");
+                reasonWeights.add(new ReasonWeightResponse("期望城市匹配", 30));
             }
 
             String prefType = pref == null ? null : pref.getType();
             if (hasText(prefType) && containsIgnoreCase(job.getJobType(), prefType)) {
                 score += 15;
                 reasons.add("岗位类型匹配");
+                reasonWeights.add(new ReasonWeightResponse("岗位类型匹配", 15));
             }
 
             String prefPosition = pref == null ? null : pref.getWorkPosition();
@@ -274,6 +305,7 @@ public class JobController {
                 if (hit > 0) {
                     score += hit;
                     reasons.add("期望岗位关键词匹配");
+                    reasonWeights.add(new ReasonWeightResponse("期望岗位关键词匹配", hit));
                 }
             }
 
@@ -283,6 +315,7 @@ public class JobController {
                 if (hit > 0) {
                     score += hit;
                     reasons.add("个人优势关键词匹配");
+                    reasonWeights.add(new ReasonWeightResponse("个人优势关键词匹配", hit));
                 }
             }
 
@@ -291,20 +324,24 @@ public class JobController {
             if (wageScore > 0) {
                 score += wageScore;
                 reasons.add("薪资区间接近");
+                reasonWeights.add(new ReasonWeightResponse("薪资区间接近", wageScore));
             }
 
             if (deliveredUnitIds.contains(job.getUnitId())) {
                 score += 10;
                 reasons.add("你曾向该企业投递过简历");
+                reasonWeights.add(new ReasonWeightResponse("你曾向该企业投递过简历", 10));
             }
             if (messagedUnitIds.contains(job.getUnitId())) {
                 score += 8;
                 reasons.add("你与该企业有历史沟通");
+                reasonWeights.add(new ReasonWeightResponse("你与该企业有历史沟通", 8));
             }
             if (hasText(unit.getUnitType())
                     && deliveredUnitTypes.contains(unit.getUnitType().trim().toLowerCase())) {
                 score += 7;
                 reasons.add("与历史投递企业类型相似");
+                reasonWeights.add(new ReasonWeightResponse("与历史投递企业类型相似", 7));
             }
 
             if (job.getCreatedAt() != null) {
@@ -312,13 +349,34 @@ public class JobController {
                 if (days <= 7) {
                     score += 5;
                     reasons.add("近期发布岗位");
+                    reasonWeights.add(new ReasonWeightResponse("近期发布岗位", 5));
                 } else if (days <= 30) {
                     score += 2;
+                    reasonWeights.add(new ReasonWeightResponse("近期发布岗位", 2));
                 }
             }
 
+            int exposureBonus = behaviorBonus(studentId, job.getJobId(), JobBehaviorType.EXPOSURE, 2);
+            if (exposureBonus > 0) {
+                score += exposureBonus;
+                reasons.add("你近期多次看到该岗位");
+                reasonWeights.add(new ReasonWeightResponse("你近期多次看到该岗位", exposureBonus));
+            }
+            int clickBonus = behaviorBonus(studentId, job.getJobId(), JobBehaviorType.CLICK, 8);
+            if (clickBonus > 0) {
+                score += clickBonus;
+                reasons.add("你曾点击该岗位");
+                reasonWeights.add(new ReasonWeightResponse("你曾点击该岗位", clickBonus));
+            }
+            int deliverBonus = behaviorBonus(studentId, job.getJobId(), JobBehaviorType.DELIVER, 12);
+            if (deliverBonus > 0) {
+                score += deliverBonus;
+                reasons.add("你曾投递该岗位");
+                reasonWeights.add(new ReasonWeightResponse("你曾投递该岗位", deliverBonus));
+            }
+
             score = Math.min(score, 100);
-            recs.add(new RecommendJobResponse(score, reasons, JobPostResponse.from(job, unit)));
+            recs.add(new RecommendJobResponse(score, reasons, reasonWeights, JobPostResponse.from(job, unit)));
         }
 
         recs.sort((a, b) -> Integer.compare(b.score(), a.score()));
@@ -328,14 +386,98 @@ public class JobController {
         return recs;
     }
 
-    private Unit findOwnedUnit(Integer personId) {
-        Unit unit = unitService.getOne(new LambdaQueryWrapper<Unit>()
-                .eq(Unit::getOwnerPersonId, personId)
-                .last("LIMIT 1"));
-        if (unit == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前企业账号未绑定单位信息");
+    @PostMapping("/recommendations/exposures")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void trackExposures(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @Valid @RequestBody TrackExposureRequest req
+    ) {
+        Integer studentId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        accessGuardService.requireStudentRole(style, "仅学生可记录推荐曝光");
+
+        Set<Integer> dedup = new HashSet<>();
+        int rank = 1;
+        for (Integer jobId : req.jobIds()) {
+            if (jobId == null || !dedup.add(jobId)) {
+                continue;
+            }
+            JobPost job = jobPostService.getById(jobId);
+            if (job == null) {
+                continue;
+            }
+            saveJobBehavior(studentId, job, JobBehaviorType.EXPOSURE, "RECOMMEND", rank++);
         }
-        return unit;
+    }
+
+    @PostMapping("/{jobId}/behavior")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void trackBehavior(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @PathVariable("jobId") Integer jobId,
+            @Valid @RequestBody TrackBehaviorRequest req
+    ) {
+        Integer studentId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        accessGuardService.requireStudentRole(style, "仅学生可记录岗位行为");
+
+        if (!JobBehaviorType.isValid(req.behaviorType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不支持的行为类型");
+        }
+        JobPost job = jobPostService.getById(jobId);
+        if (job == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "岗位不存在");
+        }
+        saveJobBehavior(
+                studentId,
+                job,
+                req.behaviorType().toUpperCase(),
+                hasText(req.source()) ? req.source() : "RECOMMEND",
+                req.sourceRank()
+        );
+    }
+
+    @GetMapping("/recommendations/report")
+    public RecommendationReportResponse recommendationReport(@AuthenticationPrincipal PersonPrincipal principal) {
+        Integer studentId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        accessGuardService.requireStudentRole(style, "仅学生可查看推荐报表");
+
+        long exposures = jobBehaviorService.count(new LambdaQueryWrapper<JobBehavior>()
+                .eq(JobBehavior::getStudentId, studentId)
+                .eq(JobBehavior::getBehaviorType, JobBehaviorType.EXPOSURE));
+        long clicks = jobBehaviorService.count(new LambdaQueryWrapper<JobBehavior>()
+                .eq(JobBehavior::getStudentId, studentId)
+                .eq(JobBehavior::getBehaviorType, JobBehaviorType.CLICK));
+        long delivers = jobBehaviorService.count(new LambdaQueryWrapper<JobBehavior>()
+                .eq(JobBehavior::getStudentId, studentId)
+                .eq(JobBehavior::getBehaviorType, JobBehaviorType.DELIVER));
+
+        double ctr = exposures <= 0 ? 0D : round2((double) clicks / (double) exposures);
+        double cvr = clicks <= 0 ? 0D : round2((double) delivers / (double) clicks);
+
+        Map<Integer, Integer> clickByJob = new HashMap<>();
+        jobBehaviorService.list(new LambdaQueryWrapper<JobBehavior>()
+                        .eq(JobBehavior::getStudentId, studentId)
+                        .eq(JobBehavior::getBehaviorType, JobBehaviorType.CLICK))
+                .forEach(b -> {
+                    if (b.getJobId() != null) {
+                        clickByJob.put(b.getJobId(), clickByJob.getOrDefault(b.getJobId(), 0) + 1);
+                    }
+                });
+        List<Map.Entry<Integer, Integer>> sorted = clickByJob.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
+                .limit(5)
+                .toList();
+
+        List<String> topClickedJobs = new ArrayList<>();
+        for (Map.Entry<Integer, Integer> entry : sorted) {
+            JobPost job = jobPostService.getById(entry.getKey());
+            String title = job == null ? ("岗位ID=" + entry.getKey()) : job.getTitle();
+            topClickedJobs.add(title + "（点击" + entry.getValue() + "次）");
+        }
+
+        return new RecommendationReportResponse(exposures, clicks, delivers, ctr, cvr, topClickedJobs);
     }
 
     private static boolean hasText(String s) {
@@ -400,5 +542,32 @@ public class JobController {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    private int behaviorBonus(Integer studentId, Integer jobId, String behaviorType, int cap) {
+        long count = jobBehaviorService.count(new LambdaQueryWrapper<JobBehavior>()
+                .eq(JobBehavior::getStudentId, studentId)
+                .eq(JobBehavior::getJobId, jobId)
+                .eq(JobBehavior::getBehaviorType, behaviorType));
+        if (count <= 0) {
+            return 0;
+        }
+        return Math.min(cap, (int) count);
+    }
+
+    private void saveJobBehavior(Integer studentId, JobPost job, String behaviorType, String source, Integer rank) {
+        JobBehavior behavior = new JobBehavior();
+        behavior.setStudentId(studentId);
+        behavior.setJobId(job.getJobId());
+        behavior.setUnitId(job.getUnitId());
+        behavior.setBehaviorType(behaviorType);
+        behavior.setSource(source);
+        behavior.setSourceRank(rank);
+        behavior.setCreatedAt(LocalDateTime.now());
+        jobBehaviorService.save(behavior);
+    }
+
+    private static double round2(double value) {
+        return Math.round(value * 10000D) / 100D;
     }
 }
