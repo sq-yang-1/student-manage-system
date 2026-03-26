@@ -9,6 +9,7 @@ import com.student.service.*;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -30,6 +31,7 @@ public class JobController {
     private final JobBehaviorService jobBehaviorService;
     private final OperationAuditService operationAuditService;
     private final RecommendationEngineService recommendationEngineService;
+    private final JobSyncService jobSyncService;
     private final AclService aclService;
 
     public JobController(
@@ -42,6 +44,7 @@ public class JobController {
             JobBehaviorService jobBehaviorService,
             OperationAuditService operationAuditService,
             RecommendationEngineService recommendationEngineService,
+            JobSyncService jobSyncService,
             AclService aclService
     ) {
         this.jobPostService = jobPostService;
@@ -53,6 +56,7 @@ public class JobController {
         this.jobBehaviorService = jobBehaviorService;
         this.operationAuditService = operationAuditService;
         this.recommendationEngineService = recommendationEngineService;
+        this.jobSyncService = jobSyncService;
         this.aclService = aclService;
     }
 
@@ -68,7 +72,10 @@ public class JobController {
             Integer salaryMax,
             String description,
             Integer status,
-            LocalDateTime createdAt
+            LocalDateTime validFrom,
+            LocalDateTime validUntil,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
     ) {
         public static JobPostResponse from(JobPost job, Unit unit) {
             return new JobPostResponse(
@@ -83,9 +90,19 @@ public class JobController {
                     job.getSalaryMax(),
                     job.getDescription(),
                     job.getStatus(),
-                    job.getCreatedAt()
+                    job.getValidFrom(),
+                    job.getValidUntil(),
+                    job.getCreatedAt(),
+                    job.getUpdatedAt()
             );
         }
+    }
+
+    public record JobSyncResponse(
+            LocalDateTime syncedAt,
+            Integer count,
+            List<JobSyncService.JobSyncItem> items
+    ) {
     }
 
     public record ReasonWeightResponse(
@@ -133,7 +150,9 @@ public class JobController {
             Integer salaryMin,
             Integer salaryMax,
             @Size(max = 2000) String description,
-            @NotNull(message = "状态不能为空") @Min(0) @Max(1) Integer status
+            @NotNull(message = "状态不能为空") @Min(0) @Max(1) Integer status,
+            LocalDateTime validFrom,
+            LocalDateTime validUntil
     ) {
     }
 
@@ -144,12 +163,9 @@ public class JobController {
             @RequestParam(value = "size", required = false, defaultValue = "20") Integer size,
             HttpServletResponse response
     ) {
-        LambdaQueryWrapper<JobPost> wrapper = new LambdaQueryWrapper<>();
-        if (!all) {
-            wrapper.eq(JobPost::getStatus, 1);
-        }
-        wrapper.orderByDesc(JobPost::getCreatedAt);
-        List<JobPost> allJobs = jobPostService.list(wrapper);
+        List<JobPost> allJobs = all
+                ? jobPostService.list(new LambdaQueryWrapper<JobPost>().orderByDesc(JobPost::getCreatedAt))
+                : jobPostService.listActiveJobs();
         List<JobPost> paged = paginate(allJobs, page, size);
         writePageHeaders(response, allJobs.size(), page, size);
         return paged.stream().map(job -> {
@@ -213,6 +229,15 @@ public class JobController {
         if (salaryMin != null && salaryMax != null && salaryMin > salaryMax) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "薪资区间不合法：最小值不能大于最大值");
         }
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime validFrom = req.validFrom() == null ? now : req.validFrom();
+        LocalDateTime validUntil = req.validUntil();
+        if (validUntil != null && !validUntil.isAfter(validFrom)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "岗位有效期结束时间必须晚于开始时间");
+        }
+        if (req.status() != null && req.status() == 1 && validUntil != null && !validUntil.isAfter(now)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "招聘中岗位的有效期结束时间必须晚于当前时间");
+        }
 
         JobPost job = new JobPost();
         job.setUnitId(unit.getUnitId());
@@ -224,10 +249,13 @@ public class JobController {
         job.setSalaryMax(salaryMax);
         job.setDescription(req.description());
         job.setStatus(req.status());
-        job.setCreatedAt(LocalDateTime.now());
-        job.setUpdatedAt(LocalDateTime.now());
+        job.setValidFrom(validFrom);
+        job.setValidUntil(validUntil);
+        job.setCreatedAt(now);
+        job.setUpdatedAt(now);
         jobPostService.save(job);
 
+        operationAuditService.record(personId, style, "CREATE_JOB", "JobPost", job.getJobId(), "新增岗位");
         return JobPostResponse.from(job, unit);
     }
 
@@ -248,8 +276,7 @@ public class JobController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权限");
         }
         if (style == PersonStyle.ADMIN) {
-            jobPostService.removeById(jobId);
-            operationAuditService.record(personId, style, "DELETE_JOB", "JobPost", jobId, "管理员删除岗位");
+            logicalDelete(job, personId, style, "管理员删除岗位");
             return;
         }
         if (style != PersonStyle.COMPANY) {
@@ -260,8 +287,32 @@ public class JobController {
         if (!unit.getUnitId().equals(job.getUnitId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅可删除本企业岗位");
         }
-        jobPostService.removeById(jobId);
-        operationAuditService.record(personId, style, "DELETE_JOB", "JobPost", jobId, "企业删除岗位");
+        logicalDelete(job, personId, style, "企业删除岗位");
+    }
+
+    @GetMapping("/sync")
+    public JobSyncResponse sync(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @RequestParam("updatedSince") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime updatedSince,
+            @RequestParam(value = "unitId", required = false) Integer unitId,
+            @RequestParam(value = "limit", required = false, defaultValue = "100") Integer limit
+    ) {
+        Integer personId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        accessGuardService.requireCompanyOrAdmin(style, "仅企业或管理员可同步岗位信息");
+
+        Integer scopedUnitId = unitId;
+        if (style == PersonStyle.COMPANY) {
+            Unit ownedUnit = accessGuardService.requireOwnedUnit(personId, "当前企业账号未绑定单位信息");
+            scopedUnitId = ownedUnit.getUnitId();
+        } else if (scopedUnitId != null) {
+            accessGuardService.requireUnit(scopedUnitId, "企业不存在");
+        }
+
+        int safeLimit = Math.max(1, Math.min(limit == null ? 100 : limit, 500));
+        List<JobSyncService.JobSyncItem> items = jobSyncService.listChanges(updatedSince, scopedUnitId, safeLimit);
+        operationAuditService.record(personId, style, "SYNC_JOB_EXPORT", "JobPost", scopedUnitId, "导出岗位增量同步数据");
+        return new JobSyncResponse(LocalDateTime.now(), items.size(), items);
     }
 
     @GetMapping("/recommendations")
@@ -400,6 +451,16 @@ public class JobController {
 
     private static boolean hasText(String s) {
         return s != null && !s.trim().isEmpty();
+    }
+
+    private void logicalDelete(JobPost job, Integer personId, Integer style, String detail) {
+        if (job.getStatus() != null && job.getStatus() == 0) {
+            return;
+        }
+        job.setStatus(0);
+        job.setUpdatedAt(LocalDateTime.now());
+        jobPostService.updateById(job);
+        operationAuditService.record(personId, style, "DELETE_JOB", "JobPost", job.getJobId(), detail);
     }
 
     private static boolean containsIgnoreCase(String source, String keyword) {

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+<rect x="120" y="250" width="190" height="140" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="215" y="330" text-anchor="middle" font-size="32" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">发布岗位</text><rect x="380" y="250" width="190" height="140" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="475" y="330" text-anchor="middle" font-size="32" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">有效期管理</text><rect x="640" y="250" width="190" height="140" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="735" y="330" text-anchor="middle" font-size="32" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">自动巡检</text><rect x="900" y="250" width="190" height="140" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="995" y="330" text-anchor="middle" font-size="32" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">状态下线</text><rect x="1160" y="250" width="190" height="140" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="1255" y="330" text-anchor="middle" font-size="32" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">增量同步接口</text><path d="M310 320 L380 320" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M570 320 L640 320" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M830 320 L900 320" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M1090 320 L1160 320" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><rect x="150" y="500" width="410" height="220" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="150" y="500" width="410" height="14" rx="7" fill="#1F6FB2"/>
+<text x="178" y="558" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">岗位生命周期</text>
+<text x="178" y="608" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">ValidFrom / ValidUntil 控制有效期</text>
+<text x="178" y="650" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">到期岗位由定时任务自动改为下线状态</text><rect x="595" y="500" width="410" height="220" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="595" y="500" width="410" height="14" rx="7" fill="#2F8FD6"/>
+<text x="623" y="558" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">同步接口</text>
+<text x="623" y="608" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">支持按 updatedSince 拉取增量变更</text>
+<text x="623" y="650" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">企业账号只能同步所属单位岗位</text><rect x="1040" y="500" width="410" height="220" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="1040" y="500" width="410" height="14" rx="7" fill="#43A9E5"/>
+<text x="1068" y="558" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">论文对应能力</text>
+<text x="1068" y="608" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">岗位有效期自动巡检</text>
+<text x="1068" y="650" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">岗位信息同步接口</text>
+<text x="1068" y="692" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">删除动作转为可同步的逻辑下线</text>
+</svg>

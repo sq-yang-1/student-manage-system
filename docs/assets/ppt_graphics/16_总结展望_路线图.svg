@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+
+<path d="M180 520 C360 360, 520 360, 700 520 S1040 680, 1220 520 S1380 360, 1420 520" fill="none" stroke="#9EB9D4" stroke-width="12"/>
+<circle cx="280" cy="470" r="34" fill="#1F6FB2"/>
+<circle cx="720" cy="520" r="34" fill="#2F8FD6"/>
+<circle cx="1160" cy="470" r="34" fill="#43A9E5"/>
+<text x="280" y="420" text-anchor="middle" font-size="32" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">近期</text>
+<text x="280" y="590" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">上传安全</text>
+<text x="280" y="624" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">数据库物理分页</text>
+<text x="720" y="470" text-anchor="middle" font-size="32" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">中期</text>
+<text x="720" y="590" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">推荐策略优化</text>
+<text x="720" y="624" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">数据统计看板</text>
+<text x="1160" y="420" text-anchor="middle" font-size="32" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">长期</text>
+<text x="1160" y="590" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">校内试运行支撑</text>
+<text x="1160" y="624" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">流程平台化升级</text>
+
+</svg>

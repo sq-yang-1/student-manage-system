@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+
+<circle cx="800" cy="430" r="150" fill="#1F6FB2"/>
+<text x="800" y="400" text-anchor="middle" font-size="48" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#FFFFFF">实习管理</text>
+<text x="800" y="460" text-anchor="middle" font-size="48" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#FFFFFF">核心痛点</text>
+<rect x="90" y="120" width="360" height="210" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="90" y="120" width="360" height="14" rx="7" fill="#2B8ED6"/>
+<text x="118" y="178" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">学校侧</text>
+<text x="118" y="228" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">信息分散，人工汇总成本高</text>
+<text x="118" y="270" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">过程监管难，追踪滞后</text>
+<text x="118" y="312" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">缺少统一数据出口</text><rect x="1150" y="120" width="360" height="210" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="1150" y="120" width="360" height="14" rx="7" fill="#43A9E5"/>
+<text x="1178" y="178" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">学生侧</text>
+<text x="1178" y="228" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">信息填报重复，流程割裂</text>
+<text x="1178" y="270" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">岗位检索效率低</text>
+<text x="1178" y="312" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">投递后状态不透明</text><rect x="620" y="620" width="360" height="210" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="620" y="620" width="360" height="14" rx="7" fill="#76BDEB"/>
+<text x="648" y="678" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">企业侧</text>
+<text x="648" y="728" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">岗位发布与筛选效率低</text>
+<text x="648" y="770" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">沟通记录难沉淀</text>
+<text x="648" y="812" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">缺少统一协同入口</text><path d="M450 240 L650 350" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M1150 240 L950 350" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M800 620 L800 580" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/>
+</svg>

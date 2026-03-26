@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+<rect x="120" y="240" width="210" height="120" rx="28" fill="#1F6FB2"/><text x="225" y="314" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#FFF">学生画像</text><rect x="390" y="240" width="210" height="120" rx="28" fill="#2F8FD6"/><text x="495" y="314" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#FFF">岗位特征</text><rect x="660" y="240" width="210" height="120" rx="28" fill="#43A9E5"/><text x="765" y="314" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#FFF">离线计算</text><rect x="930" y="240" width="210" height="120" rx="28" fill="#2F8FD6"/><text x="1035" y="314" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#FFF">在线反馈</text><rect x="1200" y="240" width="210" height="120" rx="28" fill="#1F6FB2"/><text x="1305" y="314" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#FFF">推荐结果</text><path d="M330 300 L390 300" stroke="#6D8FB2" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M600 300 L660 300" stroke="#6D8FB2" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M870 300 L930 300" stroke="#6D8FB2" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M1140 300 L1200 300" stroke="#6D8FB2" stroke-width="8" fill="none" marker-end="url(#arrow)"/><rect x="160" y="490" width="360" height="210" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="160" y="490" width="360" height="14" rx="7" fill="#1F6FB2"/>
+<text x="188" y="548" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">输入数据</text>
+<text x="188" y="598" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">学生期望岗位、城市、学历</text>
+<text x="188" y="640" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">岗位标题、类型、描述</text>
+<text x="188" y="682" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">历史投递与沟通记录</text><rect x="620" y="490" width="360" height="210" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="620" y="490" width="360" height="14" rx="7" fill="#2F8FD6"/>
+<text x="648" y="548" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">处理过程</text>
+<text x="648" y="598" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">离线阶段生成 snapshot</text>
+<text x="648" y="640" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">在线阶段根据行为即时修正</text><rect x="1080" y="490" width="360" height="210" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="1080" y="490" width="360" height="14" rx="7" fill="#43A9E5"/>
+<text x="1108" y="548" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">结果价值</text>
+<text x="1108" y="598" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">推荐列表可解释</text>
+<text x="1108" y="640" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">支持重建与效果分析</text>
+</svg>

@@ -255,9 +255,7 @@ public class RecommendationEngineService {
     }
 
     private List<JobPost> activeJobs() {
-        return jobPostService.list(new LambdaQueryWrapper<JobPost>()
-                .eq(JobPost::getStatus, 1)
-                .orderByDesc(JobPost::getCreatedAt));
+        return jobPostService.listActiveJobs();
     }
 
     private Map<String, Double> studentVector(Integer studentId) {

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+<rect x="150" y="220" width="210" height="240" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="255" y="330" text-anchor="middle" font-size="76" font-weight="700" font-family="Consolas, Menlo, monospace" fill="#1F6FB2">20</text><text x="255" y="400" text-anchor="middle" font-size="28" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">Controller</text><rect x="430" y="220" width="210" height="240" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="535" y="330" text-anchor="middle" font-size="76" font-weight="700" font-family="Consolas, Menlo, monospace" fill="#1F6FB2">33</text><text x="535" y="400" text-anchor="middle" font-size="28" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">Service</text><rect x="710" y="220" width="210" height="240" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="815" y="330" text-anchor="middle" font-size="76" font-weight="700" font-family="Consolas, Menlo, monospace" fill="#1F6FB2">28</text><text x="815" y="400" text-anchor="middle" font-size="28" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">Entity</text><rect x="990" y="220" width="210" height="240" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="1095" y="330" text-anchor="middle" font-size="76" font-weight="700" font-family="Consolas, Menlo, monospace" fill="#1F6FB2">22</text><text x="1095" y="400" text-anchor="middle" font-size="28" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">Mapper</text><rect x="1270" y="220" width="210" height="240" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="1375" y="330" text-anchor="middle" font-size="76" font-weight="700" font-family="Consolas, Menlo, monospace" fill="#1F6FB2">10</text><text x="1375" y="400" text-anchor="middle" font-size="28" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">页面入口</text><rect x="220" y="560" width="520" height="180" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="220" y="560" width="520" height="14" rx="7" fill="#1F6FB2"/>
+<text x="248" y="618" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">工程映射</text>
+<text x="248" y="668" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">论文设计已经在代码中落为可运行模块</text>
+<text x="248" y="710" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">不仅有业务功能，还有安全、审计、推荐等治理能力</text><rect x="860" y="560" width="520" height="180" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="860" y="560" width="520" height="14" rx="7" fill="#43A9E5"/>
+<text x="888" y="618" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">项目特征</text>
+<text x="888" y="668" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">多角色、多模块、多表协同</text>
+<text x="888" y="710" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">适合作为毕业设计“设计 + 实现 + 测试”支撑材料</text>
+</svg>

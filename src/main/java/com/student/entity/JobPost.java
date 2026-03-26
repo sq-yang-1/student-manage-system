@@ -42,6 +42,12 @@ public class JobPost {
     @TableField("Status")
     private Integer status;
 
+    @TableField("ValidFrom")
+    private LocalDateTime validFrom;
+
+    @TableField("ValidUntil")
+    private LocalDateTime validUntil;
+
     @TableField("CreatedAt")
     private LocalDateTime createdAt;
 

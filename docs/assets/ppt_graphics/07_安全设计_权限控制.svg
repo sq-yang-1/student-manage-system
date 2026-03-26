@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+
+<rect x="120" y="220" width="220" height="120" rx="24" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="430" y="220" width="220" height="120" rx="24" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="740" y="220" width="220" height="120" rx="24" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="1050" y="220" width="220" height="120" rx="24" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="1360" y="220" width="120" height="120" rx="24" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<text x="230" y="290" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">身份认证</text>
+<text x="540" y="290" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">JWT解析</text>
+<text x="850" y="290" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">ACL校验</text>
+<text x="1160" y="290" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">归属判断</text>
+<text x="1420" y="290" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">审计</text>
+<path d="M340 280 L430 280" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M650 280 L740 280" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M960 280 L1050 280" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M1270 280 L1360 280" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><rect x="170" y="470" width="380" height="220" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="170" y="470" width="380" height="14" rx="7" fill="#1F6FB2"/>
+<text x="198" y="528" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">角色互斥约束</text>
+<text x="198" y="578" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">学生角色独占</text>
+<text x="198" y="620" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">企业角色独占</text>
+<text x="198" y="662" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">管理员与教师允许并存</text><rect x="610" y="470" width="380" height="220" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="610" y="470" width="380" height="14" rx="7" fill="#2F8FD6"/>
+<text x="638" y="528" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">访问控制</text>
+<text x="638" y="578" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">统一收敛到 AccessGuard/Acl</text>
+<text x="638" y="620" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">企业只看本单位，学生只看本人</text>
+<text x="638" y="662" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">减少前后端规则不一致</text><rect x="1050" y="470" width="380" height="220" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="1050" y="470" width="380" height="14" rx="7" fill="#43A9E5"/>
+<text x="1078" y="528" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">可追踪性</text>
+<text x="1078" y="578" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">401/403 JSON 统一返回</text>
+<text x="1078" y="620" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">traceId 串联请求上下文</text>
+<text x="1078" y="662" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">关键动作写入操作审计</text>
+</svg>

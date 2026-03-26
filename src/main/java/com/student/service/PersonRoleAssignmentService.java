@@ -13,6 +13,12 @@ import java.util.*;
 @Service
 public class PersonRoleAssignmentService extends ServiceImpl<PersonRoleAssignmentMapper, PersonRoleAssignment> {
 
+    private final RoleConstraintService roleConstraintService;
+
+    public PersonRoleAssignmentService(RoleConstraintService roleConstraintService) {
+        this.roleConstraintService = roleConstraintService;
+    }
+
     public List<PersonRoleAssignment> listAssignments(Integer personId) {
         if (personId == null) {
             return List.of();
@@ -33,7 +39,7 @@ public class PersonRoleAssignmentService extends ServiceImpl<PersonRoleAssignmen
                 roles.add(assignment.getRoleCode());
             }
         }
-        return PersonStyle.normalizeRoles(roles, fallbackStyle);
+        return roleConstraintService.validateResolvedRoles(roles, fallbackStyle);
     }
 
     public int resolveActiveRole(Integer personId, Integer fallbackStyle, Integer requestedRole) {
@@ -51,11 +57,7 @@ public class PersonRoleAssignmentService extends ServiceImpl<PersonRoleAssignmen
     public void replaceAssignments(Integer personId, Integer primaryRole, List<Integer> extraRoles) {
         this.remove(new LambdaQueryWrapper<PersonRoleAssignment>().eq(PersonRoleAssignment::getPersonId, personId));
 
-        Set<Integer> merged = new LinkedHashSet<>();
-        merged.addAll(PersonStyle.normalizeRoles(List.of(primaryRole), primaryRole));
-        if (extraRoles != null) {
-            merged.addAll(PersonStyle.normalizeRoles(extraRoles, primaryRole));
-        }
+        Set<Integer> merged = normalizeRequestedRoles(primaryRole, extraRoles);
 
         List<PersonRoleAssignment> assignments = new ArrayList<>();
         for (Integer roleCode : merged) {
@@ -71,6 +73,10 @@ public class PersonRoleAssignmentService extends ServiceImpl<PersonRoleAssignmen
         if (!assignments.isEmpty()) {
             this.saveBatch(assignments);
         }
+    }
+
+    public Set<Integer> normalizeRequestedRoles(Integer primaryRole, List<Integer> extraRoles) {
+        return roleConstraintService.normalizeAndValidate(primaryRole, extraRoles);
     }
 
     public int defaultPriority(Integer roleCode) {

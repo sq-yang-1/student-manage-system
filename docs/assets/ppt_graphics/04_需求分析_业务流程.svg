@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+<rect x="90" y="300" width="170" height="170" rx="30" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="175" y="360" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">注册登录</text><rect x="340" y="300" width="170" height="170" rx="30" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="425" y="360" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">完善信息
+与简历</text><rect x="590" y="300" width="170" height="170" rx="30" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="675" y="360" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">企业发布
+岗位</text><rect x="840" y="300" width="170" height="170" rx="30" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="925" y="360" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">学生检索
+并投递</text><rect x="1090" y="300" width="170" height="170" rx="30" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="1175" y="360" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">企业筛选
+与面试</text><rect x="1340" y="300" width="170" height="170" rx="30" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/><text x="1425" y="360" text-anchor="middle" font-size="30" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">日志评分
+结果沉淀</text><path d="M260 385 L340 385" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M510 385 L590 385" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M760 385 L840 385" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M1010 385 L1090 385" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M1260 385 L1340 385" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><rect x="130" y="580" width="410" height="170" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="130" y="580" width="410" height="14" rx="7" fill="#1F6FB2"/>
+<text x="158" y="638" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">业务闭环要点</text>
+<text x="158" y="688" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">前端动作进入统一数据链路</text>
+<text x="158" y="730" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">关键节点形成可追踪过程数据</text><rect x="1060" y="580" width="410" height="170" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="1060" y="580" width="410" height="14" rx="7" fill="#43A9E5"/>
+<text x="1088" y="638" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">论文对应价值</text>
+<text x="1088" y="688" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">从“记录结果”转向“管理过程”</text>
+<text x="1088" y="730" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">为学校、学生、企业三方协同提供支撑</text>
+</svg>

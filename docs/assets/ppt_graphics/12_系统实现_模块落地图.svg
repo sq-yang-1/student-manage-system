@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+
+<rect x="130" y="140" width="1340" height="620" rx="32" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="180" y="200" width="320" height="160" rx="24" fill="#EAF3FC"/>
+<rect x="180" y="420" width="320" height="160" rx="24" fill="#EAF3FC"/>
+<rect x="560" y="200" width="480" height="160" rx="24" fill="#D5EAFE"/>
+<rect x="560" y="420" width="480" height="160" rx="24" fill="#D5EAFE"/>
+<rect x="1100" y="200" width="320" height="160" rx="24" fill="#EAF3FC"/>
+<rect x="1100" y="420" width="320" height="160" rx="24" fill="#EAF3FC"/>
+<text x="340" y="260" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">学生端页面</text>
+<text x="340" y="310" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">register / resume / jobs</text>
+<text x="340" y="480" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">企业端页面</text>
+<text x="340" y="530" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">units / students / evaluation</text>
+<text x="800" y="260" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">核心服务</text>
+<text x="800" y="310" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">Auth / Job / Delivery / Interview / Notification</text>
+<text x="800" y="480" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">治理能力</text>
+<text x="800" y="530" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">ACL / Audit / Role Constraint / Job Lifecycle</text>
+<text x="1260" y="260" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">数据沉淀</text>
+<text x="1260" y="310" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">MySQL + Files</text>
+<text x="1260" y="480" text-anchor="middle" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">输出结果</text>
+<text x="1260" y="530" text-anchor="middle" font-size="24" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">推荐 / 审计 / 报表 / 通知</text>
+<path d="M500 280 L560 280" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M500 500 L560 500" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M1040 280 L1100 280" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M1040 500 L1100 500" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/>
+</svg>

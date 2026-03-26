@@ -14,6 +14,7 @@ import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -169,6 +170,7 @@ public class PersonAdminController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public UserResponse createUser(
             @AuthenticationPrincipal PersonPrincipal principal,
             @Valid @RequestBody CreateUserRequest req
@@ -186,6 +188,7 @@ public class PersonAdminController {
         p.setPassword(passwordEncoder.encode(req.password()));
         p.setMail(req.mail());
         p.setStyle(req.style() == null ? PersonStyle.STUDENT : req.style());
+        roleAssignmentService.normalizeRequestedRoles(p.getStyle(), req.extraRoles());
 
         personService.save(p);
         roleAssignmentService.replaceAssignments(p.getPersonId(), p.getStyle(), req.extraRoles());
@@ -208,6 +211,7 @@ public class PersonAdminController {
     }
 
     @PatchMapping("/{personId}")
+    @Transactional
     public UserResponse updateUser(
             @AuthenticationPrincipal PersonPrincipal principal,
             @PathVariable Integer personId,
@@ -235,6 +239,7 @@ public class PersonAdminController {
         existing.setName(req.name());
         existing.setMail(req.mail());
         existing.setStyle(newStyle);
+        roleAssignmentService.normalizeRequestedRoles(existing.getStyle(), req.extraRoles());
         if (req.password() != null && !req.password().isBlank()) {
             existing.setPassword(passwordEncoder.encode(req.password()));
         }

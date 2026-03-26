@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+<rect x="70" y="120" width="440" height="640" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="70" y="120" width="440" height="14" rx="7" fill="#1F6FB2"/>
+<text x="98" y="178" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">学生功能</text>
+<text x="98" y="228" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">注册登录</text>
+<text x="98" y="270" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">个人信息维护</text>
+<text x="98" y="312" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">简历上传导出</text>
+<text x="98" y="354" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">岗位查看与推荐</text>
+<text x="98" y="396" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">简历投递与进度查看</text>
+<text x="98" y="438" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">实习日志与讨论互动</text><rect x="580" y="120" width="440" height="640" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="580" y="120" width="440" height="14" rx="7" fill="#2F8FD6"/>
+<text x="608" y="178" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">企业功能</text>
+<text x="608" y="228" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">企业注册与单位绑定</text>
+<text x="608" y="270" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">岗位发布与下线</text>
+<text x="608" y="312" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">投递筛选与面试安排</text>
+<text x="608" y="354" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">消息沟通与状态处理</text>
+<text x="608" y="396" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">评分反馈与通知触达</text><rect x="1090" y="120" width="440" height="640" rx="28" fill="#FFFFFF" stroke="#D8E6F5" stroke-width="3"/>
+<rect x="1090" y="120" width="440" height="14" rx="7" fill="#43A9E5"/>
+<text x="1118" y="178" font-size="34" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">管理功能</text>
+<text x="1118" y="228" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">用户与角色管理</text>
+<text x="1118" y="270" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">多角色权限控制</text>
+<text x="1118" y="312" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">审计日志追踪</text>
+<text x="1118" y="354" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">数据治理与统计</text>
+<text x="1118" y="396" font-size="26" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#36516B">系统配置与全局维护</text><rect x="560" y="800" width="480" height="60" rx="30" fill="#FFFFFF"/><text x="800" y="840" text-anchor="middle" font-size="28" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#1F6FB2">核心思路：围绕实习全过程形成统一管理闭环</text>
+</svg>

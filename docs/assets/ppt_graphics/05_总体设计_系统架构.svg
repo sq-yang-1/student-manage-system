@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<rect width="1600" height="900" fill="#F6FAFF"/>
+
+<defs>
+  <marker id="arrow" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto">
+    <path d="M0,0 L16,8 L0,16 z" fill="#5A7FA6"/>
+  </marker>
+</defs>
+
+<rect x="180" y="140" width="1240" height="120" rx="26" fill="#DCEFFF"/>
+<text x="800" y="215" text-anchor="middle" font-size="42" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">前端展示层：学生端 / 企业端 / 管理员端</text>
+<rect x="210" y="310" width="1180" height="120" rx="26" fill="#B9DAF5"/>
+<text x="800" y="385" text-anchor="middle" font-size="42" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">接口接入层：Spring MVC + Spring Security + JWT</text>
+<rect x="240" y="480" width="1120" height="140" rx="26" fill="#8FC4EC"/>
+<text x="800" y="555" text-anchor="middle" font-size="42" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#16324F">业务服务层：用户 / 岗位 / 投递 / 推荐 / 讨论 / 审计 / 通知</text>
+<rect x="270" y="670" width="1060" height="110" rx="26" fill="#63ACDD"/>
+<text x="800" y="740" text-anchor="middle" font-size="42" font-weight="700" font-family="PingFang SC, Microsoft YaHei, sans-serif" fill="#FFFFFF">数据层：MyBatis-Plus + MySQL + 文件存储</text>
+<path d="M800 260 L800 310" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M800 430 L800 480" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/><path d="M800 620 L800 670" stroke="#5A7FA6" stroke-width="8" fill="none" marker-end="url(#arrow)"/>
+</svg>

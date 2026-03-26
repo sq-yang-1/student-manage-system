@@ -1075,6 +1075,45 @@ class Week1HardeningIntegrationTests {
                 .andExpect(jsonPath("$[0].studentName").value("stu101"));
     }
 
+    @Test
+    void job_delete_should_logically_offline_instead_of_remove() throws Exception {
+        JobPost existing = job(7, 10);
+        when(jobPostService.getById(7)).thenReturn(existing);
+        when(accessGuardService.requireOwnedUnit(eq(300), any())).thenReturn(unit(10, 300));
+        when(jobPostService.updateById(any(JobPost.class))).thenReturn(true);
+
+        mockMvc.perform(delete("/api/v1/jobs/7")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isNoContent());
+
+        ArgumentCaptor<JobPost> captor = ArgumentCaptor.forClass(JobPost.class);
+        verify(jobPostService).updateById(captor.capture());
+        org.junit.jupiter.api.Assertions.assertEquals(0, captor.getValue().getStatus());
+        verify(jobPostService, never()).removeById(any(Integer.class));
+    }
+
+    @Test
+    void job_sync_returns_incremental_changes_for_company() throws Exception {
+        Unit owned = unit(10, 300);
+        when(accessGuardService.requireOwnedUnit(eq(300), any())).thenReturn(owned);
+        JobPost existing = job(9, 10);
+        existing.setUpdatedAt(LocalDateTime.of(2026, 3, 26, 10, 30));
+        existing.setValidUntil(LocalDateTime.of(2026, 4, 1, 0, 0));
+        when(jobPostService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(existing));
+        when(unitService.getById(10)).thenReturn(owned);
+
+        mockMvc.perform(get("/api/v1/jobs/sync")
+                        .param("updatedSince", "2026-03-26T00:00:00")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.items[0].jobId").value(9))
+                .andExpect(jsonPath("$.items[0].unitId").value(10))
+                .andExpect(jsonPath("$.items[0].unitName").value("示例企业"))
+                .andExpect(jsonPath("$.items[0].status").value(1))
+                .andExpect(jsonPath("$.items[0].validUntil").value("2026-04-01T00:00:00"));
+    }
+
     private Unit unit(Integer unitId, Integer ownerPersonId) {
         Unit unit = new Unit();
         unit.setUnitId(unitId);
@@ -1091,6 +1130,7 @@ class Week1HardeningIntegrationTests {
         job.setStatus(1);
         job.setTitle("Java实习生");
         job.setCreatedAt(LocalDateTime.now());
+        job.setUpdatedAt(LocalDateTime.now());
         return job;
     }
 
