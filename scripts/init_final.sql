@@ -1,8 +1,12 @@
--- 根据当前实体类生成的初始化建表脚本（MySQL 8.0+）
--- 来源：Person, PersonRoleAssignment, AccessControlEntry, StuInfo, Unit, JobPost, Files,
---      ResumeDelivery, ResumeDeliveryStatusHistory, Interview, Notification, DiscussionTopic,
---      DiscussionReply, DiscussionAttachment, JobBehavior, RecommendationSnapshot,
---      InternshipScore, OperationAudit, StudentUnitMessage, GetJobInfo, Student
+-- 学生实习精准信息管理系统最终版初始化脚本（MySQL 8.0+）
+-- 说明：
+-- 1. 本脚本为单文件初始化版本，包含完整表结构与默认管理员账号。
+-- 2. 执行前请先选择目标数据库，例如：
+--      CREATE DATABASE IF NOT EXISTS student_manage_system DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+--      USE student_manage_system;
+-- 3. 默认管理员登录信息：
+--      用户名：admin
+--      密码：Admin@123456
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
@@ -500,7 +504,6 @@ CREATE TABLE `GetJobInfo` (
         ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 对应 Student 实体（用于测试接口）
 CREATE TABLE `student` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
     `name` VARCHAR(64) NULL,
@@ -508,3 +511,15 @@ CREATE TABLE `student` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+START TRANSACTION;
+
+INSERT INTO `Person` (`Name`, `Password`, `Mail`, `Style`)
+VALUES ('admin', '$2a$10$lE4TIcSAI/hQp./POxxMQ.keMc9caLaXvUTZhPjmrCpKIdZQQ2OPe', 'admin@example.com', 2);
+
+SET @ADMIN_PERSON_ID = LAST_INSERT_ID();
+
+INSERT INTO `PersonRoleAssignment` (`PersonID`, `RoleCode`, `Priority`, `IsPrimaryRole`)
+VALUES (@ADMIN_PERSON_ID, 2, 100, 1);
+
+COMMIT;
