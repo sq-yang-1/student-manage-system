@@ -13,19 +13,22 @@ public class AccountService {
     private final UnitService unitService;
     private final FilesService filesService;
     private final StudentUnitMessageService messageService;
+    private final GetJobInfoService getJobInfoService;
 
     public AccountService(
             PersonService personService,
             StuInfoService stuInfoService,
             UnitService unitService,
             FilesService filesService,
-            StudentUnitMessageService messageService
+            StudentUnitMessageService messageService,
+            GetJobInfoService getJobInfoService
     ) {
         this.personService = personService;
         this.stuInfoService = stuInfoService;
         this.unitService = unitService;
         this.filesService = filesService;
         this.messageService = messageService;
+        this.getJobInfoService = getJobInfoService;
     }
 
     /**
@@ -40,6 +43,7 @@ public class AccountService {
 
         // 1. 删除学生关联信息
         stuInfoService.removeById(personId);
+        getJobInfoService.remove(new LambdaQueryWrapper<GetJobInfo>().eq(GetJobInfo::getPersonId, personId));
 
         filesService.remove(
                 new LambdaQueryWrapper<Files>().eq(Files::getPersonId, personId)

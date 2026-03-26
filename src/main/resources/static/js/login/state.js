@@ -3,6 +3,12 @@ export function createLoginState() {
     mode: 'login',
     username: '',
     password: '',
+    captcha: {
+      captchaId: '',
+      imageData: '',
+      code: '',
+      expiresInSeconds: 0
+    },
     regType: 'student',
     reg: {
       username: '',
@@ -27,6 +33,15 @@ export function createLoginState() {
       province: '',
       website: '',
       description: ''
+    },
+    reset: {
+      username: '',
+      mail: '',
+      newPassword: '',
+      captchaId: '',
+      imageData: '',
+      captchaCode: '',
+      expiresInSeconds: 0
     },
     loading: false,
     error: '',

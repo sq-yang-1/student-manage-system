@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>讨论区</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html, body {
+      margin: 0;
+      background-color: #dfeaff;
+      font-family: "Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;
+    }
+    [v-cloak] {
+      display: none;
+    }
+    .topic-card {
+      border: 1px solid #d5deef;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .topic-card.active {
+      border-color: #2563eb;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.12);
+    }
+    .topic-meta {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 8px;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    .status-pill.pending {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .status-pill.resolved {
+      background: #dcfce7;
+      color: #166534;
+    }
+  </style>
+  <link rel="stylesheet" href="/css/students.css" />
+</head>
+<body>
+<div id="app" class="container" v-cloak>
+  <div class="topbar">
+    <div>
+      <h1>学生管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+    </div>
+    <div class="menu">
+      <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
+      <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button class="active">讨论区</button>
+      <button @click="go('/evaluation.html')">实习评分</button>
+      <button @click="go('/internship-logs.html')">实习日志</button>
+      <button @click="go('/resume.html')">简历管理</button>
+      <button @click="go('/profile.html')">个人信息</button>
+      <button v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 4" @click="go('/register.html')">{{ Number(currentUser.style) === 4 ? '档案维护' : '用户与档案' }}</button>
+      <button @click="logout">退出登录</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+      <div class="status">
+        状态：
+        <span v-if="error" class="err">加载失败：{{ error }}</span>
+        <span v-else-if="loading">加载中...</span>
+        <span v-else class="ok">就绪</span>
+        <span v-if="liveState" class="small-list"> · {{ liveState }}</span>
+      </div>
+      <button @click="loadPage" :disabled="loading">刷新</button>
+  </div>
+
+  <div class="grid-two">
+    <div>
+      <div class="panel">
+        <div class="panel-title">发布主题</div>
+        <div class="form-stack">
+          <div>
+            <div class="field-label">标题</div>
+            <input v-model.trim="topicForm.title" class="control" placeholder="例如：Java 实习中接口联调报错如何定位？" />
+          </div>
+          <div>
+            <div class="field-label">内容</div>
+            <textarea v-model="topicForm.content" rows="5" class="message-input" placeholder="描述你的问题、场景和已尝试的方法"></textarea>
+          </div>
+          <div>
+            <div class="field-label">附件（可选）</div>
+            <input ref="topicAttachmentsInput" type="file" multiple @change="onTopicAttachmentsChange" />
+            <div class="small-list">已选 {{ topicAttachments.length }} 个文件</div>
+          </div>
+          <button @click="createTopic" :disabled="loading || !topicForm.title || !topicForm.content" class="btn-center">发布主题</button>
+          <div v-if="topicOk" class="ok-text">{{ topicOk }}</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">主题筛选</div>
+        <div class="form-stack">
+          <input v-model.trim="filters.keyword" class="control" placeholder="搜索标题、内容或作者" @keydown.enter.prevent="applyFilters" />
+          <select v-model="filters.status" class="control">
+            <option value="">全部状态</option>
+            <option value="PENDING">未解决</option>
+            <option value="RESOLVED">已解决</option>
+          </select>
+          <label>
+            <input type="checkbox" v-model="filters.mine" />
+            仅看我发布的主题
+          </label>
+          <button @click="applyFilters" :disabled="loading" class="btn-center">应用筛选</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="split-header">
+          <div class="panel-title mb-0">主题列表</div>
+          <div>
+            <span>第 {{ filters.page }} 页</span>
+            <button @click="prevPage" :disabled="loading || filters.page <= 1" class="mini-btn">上一页</button>
+            <button @click="nextPage" :disabled="loading || !hasNext" class="mini-btn">下一页</button>
+          </div>
+        </div>
+        <div v-if="topics.length">
+          <div
+            v-for="topic in topics"
+            :key="topic.topicId"
+            class="topic-card"
+            :class="{ active: selectedTopic && selectedTopic.topicId === topic.topicId }"
+            @click="selectTopic(topic)"
+          >
+            <div>
+              <b>{{ topic.title }}</b>
+              <span class="status-pill" :class="statusClass(topic.status)">{{ topicStatusText(topic.status) }}</span>
+            </div>
+            <div class="topic-meta">
+              {{ topic.authorName || ('用户' + topic.authorPersonId) }} · {{ topic.updatedAt || topic.createdAt || '-' }} · 回复 {{ topic.replyCount || 0 }} · {{ attachmentText(topic.attachments) }}
+            </div>
+          </div>
+        </div>
+        <div v-else class="empty">暂无匹配的讨论主题。</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div v-if="selectedTopic">
+        <div class="split-header">
+          <div class="panel-title mb-0">{{ selectedTopic.title }}</div>
+          <div>
+            <button v-if="selectedTopic.canEdit" @click="editTopic(selectedTopic)" :disabled="loading" class="mini-btn">编辑主题</button>
+            <button v-if="selectedTopic.canEdit" @click="deleteTopic(selectedTopic)" :disabled="loading" class="danger-btn mini-btn">删除主题</button>
+          </div>
+        </div>
+        <div class="small-list">
+          作者：{{ selectedTopic.authorName || ('用户' + selectedTopic.authorPersonId) }}，
+          状态：{{ topicStatusText(selectedTopic.status) }}，
+          更新时间：{{ selectedTopic.updatedAt || selectedTopic.createdAt || '-' }}
+        </div>
+        <div class="detail-card">{{ selectedTopic.content }}</div>
+        <div v-if="selectedTopic.attachments && selectedTopic.attachments.length" class="small-list">
+          附件：
+          <span v-for="attachment in selectedTopic.attachments" :key="attachment.attachmentId">
+            {{ attachment.fileName || ('附件' + attachment.attachmentId) }}
+            <button @click="previewAttachment(attachment)" :disabled="loading" class="mini-btn">预览</button>
+            <button @click="downloadAttachment(attachment)" :disabled="loading" class="mini-btn">下载</button>
+          </span>
+        </div>
+
+        <div class="section-divider">
+          <div class="sub-title">回复列表</div>
+          <div v-if="replies.length" class="message-box">
+            <div v-for="reply in replies" :key="reply.replyId" class="message-item">
+              <div><b>{{ reply.authorName || ('用户' + reply.authorPersonId) }}：</b>{{ reply.content }}</div>
+              <div class="message-time">{{ reply.updatedAt || reply.createdAt }}</div>
+              <div v-if="reply.attachments && reply.attachments.length" class="small-list">
+                <span v-for="attachment in reply.attachments" :key="attachment.attachmentId">
+                  {{ attachment.fileName || ('附件' + attachment.attachmentId) }}
+                  <button @click="previewAttachment(attachment)" :disabled="loading" class="mini-btn">预览</button>
+                  <button @click="downloadAttachment(attachment)" :disabled="loading" class="mini-btn">下载</button>
+                </span>
+              </div>
+              <div v-if="reply.canEdit" class="align-right">
+                <button @click="editReply(reply)" :disabled="loading" class="mini-btn">编辑</button>
+                <button @click="deleteReply(reply)" :disabled="loading" class="danger-btn mini-btn">删除</button>
+              </div>
+            </div>
+          </div>
+          <div v-else class="empty tight">还没有回复，欢迎补充讨论。</div>
+        </div>
+
+        <div class="section-divider">
+          <div class="sub-title">发布回复</div>
+          <textarea v-model="replyForm.content" rows="4" class="message-input" placeholder="输入你的回复内容"></textarea>
+          <div class="small-list">
+            <input ref="replyAttachmentsInput" type="file" multiple @change="onReplyAttachmentsChange" />
+            已选 {{ replyAttachments.length }} 个附件
+          </div>
+          <div class="align-right">
+            <button @click="createReply" :disabled="loading || !replyForm.content.trim()" class="btn-center">发送回复</button>
+          </div>
+          <div v-if="replyOk" class="ok-text">{{ replyOk }}</div>
+        </div>
+      </div>
+      <div v-else class="empty">请选择左侧主题查看详情和回复。</div>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script type="module" src="/js/pages/discussion-page.js"></script>
+</body>
+</html>

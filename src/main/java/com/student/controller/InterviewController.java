@@ -24,7 +24,7 @@ public class InterviewController {
     private final ResumeDeliveryService resumeDeliveryService;
     private final AccessGuardService accessGuardService;
     private final PersonService personService;
-    private final NotificationService notificationService;
+    private final NotificationFacadeService notificationFacadeService;
     private final OperationAuditService operationAuditService;
 
     public InterviewController(
@@ -32,14 +32,14 @@ public class InterviewController {
             ResumeDeliveryService resumeDeliveryService,
             AccessGuardService accessGuardService,
             PersonService personService,
-            NotificationService notificationService,
+            NotificationFacadeService notificationFacadeService,
             OperationAuditService operationAuditService
     ) {
         this.interviewService = interviewService;
         this.resumeDeliveryService = resumeDeliveryService;
         this.accessGuardService = accessGuardService;
         this.personService = personService;
-        this.notificationService = notificationService;
+        this.notificationFacadeService = notificationFacadeService;
         this.operationAuditService = operationAuditService;
     }
 
@@ -233,6 +233,6 @@ public class InterviewController {
         n.setRefType(refType);
         n.setRefId(refId);
         n.setCreatedAt(LocalDateTime.now());
-        notificationService.save(n);
+        notificationFacadeService.saveNotification(n);
     }
 }

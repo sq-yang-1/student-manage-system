@@ -10,6 +10,7 @@ public final class ResumeDeliveryStatus {
     public static final int INTERVIEWING = 2;
     public static final int HIRED = 3;
     public static final int REJECTED = 4;
+    public static final int WITHDRAWN = 5;
 
     public static boolean isValid(Integer status) {
         return status != null
@@ -17,7 +18,8 @@ public final class ResumeDeliveryStatus {
                 || status == VIEWED
                 || status == INTERVIEWING
                 || status == HIRED
-                || status == REJECTED);
+                || status == REJECTED
+                || status == WITHDRAWN);
     }
 
     public static String labelOf(Integer status) {
@@ -30,7 +32,12 @@ public final class ResumeDeliveryStatus {
             case INTERVIEWING -> "面试中";
             case HIRED -> "已录用";
             case REJECTED -> "已淘汰";
+            case WITHDRAWN -> "已撤回";
             default -> "未知";
         };
+    }
+
+    public static boolean isLocked(Integer status) {
+        return status != null && (status == INTERVIEWING || status == HIRED);
     }
 }

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <title>用户注册管理</title>
+  <title>用户与档案管理</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>
     html, body {
@@ -12,6 +12,41 @@
     }
     [v-cloak] {
       display: none;
+    }
+    .role-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .role-tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e0ecff;
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .archive-hint {
+      font-size: 12px;
+      color: #475569;
+      line-height: 1.7;
+    }
+    .acl-perm-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .acl-perm-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #eef4ff;
+      color: #1e3a8a;
+      font-size: 12px;
     }
   </style>
   <link rel="stylesheet" href="/css/students.css" />
@@ -25,16 +60,19 @@
     </div>
     <div class="menu">
       <button @click="go('/students.html')">学生列表</button>
-      <button @click="go('/units.html')">企业管理</button>
-      <button @click="go('/jobs.html')">岗位管理</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
+      <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button @click="go('/discussion.html')">讨论区</button>
+      <button @click="go('/evaluation.html')">实习评分</button>
+      <button @click="go('/internship-logs.html')">实习日志</button>
       <button @click="go('/resume.html')">简历管理</button>
       <button @click="go('/profile.html')">个人信息</button>
-      <button class="active">用户注册</button>
+      <button class="active">{{ userAdminLabel() }}</button>
       <button @click="logout">退出登录</button>
     </div>
   </div>
 
-  <div v-if="Number(currentUser.style) !== 2" class="empty">仅管理员可访问该页面。</div>
+  <div v-if="!canManageArchives()" class="empty">仅管理员或教师可访问该页面。</div>
 
   <template v-else>
     <div class="toolbar">
@@ -44,35 +82,47 @@
         <span v-else-if="loading">加载中...</span>
         <span v-else class="ok">就绪</span>
       </div>
-      <button @click="loadUsers" :disabled="loading">刷新</button>
+      <button v-if="canManageUsers()" @click="loadUsers" :disabled="loading">刷新用户</button>
+      <button @click="loadArchive" :disabled="loading || !archiveTargetId">刷新档案</button>
     </div>
 
-    <div class="grid-two">
+    <div v-if="canManageUsers()" class="grid-two">
       <div class="panel">
-        <div class="panel-title">创建新用户</div>
+        <div class="panel-title">{{ editForm.personId ? '编辑用户' : '创建新用户' }}</div>
         <div class="form-stack">
           <div>
             <div class="field-label">用户名（<=11）</div>
             <input v-model.trim="registerForm.name" placeholder="例如：zhangsan" class="control" />
           </div>
           <div>
-            <div class="field-label">密码（6~32）</div>
-            <input v-model="registerForm.password" type="password" placeholder="请输入密码" class="control" />
+            <div class="field-label">密码（6~32）{{ editForm.personId ? '，留空表示不修改' : '' }}</div>
+            <input v-model="registerForm.password" type="password" :placeholder="editForm.personId ? '不修改密码可留空' : '请输入密码'" class="control" />
           </div>
           <div>
             <div class="field-label">邮箱（可选）</div>
             <input v-model.trim="registerForm.mail" placeholder="name@example.com" class="control" />
           </div>
           <div>
-            <div class="field-label">用户类型</div>
-            <select v-model.number="registerForm.style" class="control">
-              <option :value="1">普通用户</option>
-              <option :value="2">管理员</option>
-              <option :value="3">企业用户</option>
+            <div class="field-label">主角色</div>
+            <select v-model.number="registerForm.style" class="control" @change="normalizeExtraRoles">
+              <option v-for="opt in roleOptionList()" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
+              <option :value="3" disabled>企业用户（请走企业注册流程）</option>
             </select>
           </div>
-          <button @click="createUser" :disabled="loading || !registerForm.name || !registerForm.password" class="btn-center">{{ loading ? '提交中...' : '创建用户' }}</button>
-          <div v-if="registerOk" class="ok-text">创建成功：{{ registerOk }}</div>
+          <div>
+            <div class="field-label">附加角色</div>
+            <div class="role-tags">
+              <label v-for="opt in extraRoleOptions()" :key="opt.value" class="role-tag">
+                <input v-model="registerForm.extraRoles" type="checkbox" :value="opt.value" />
+                {{ opt.label }}
+              </label>
+            </div>
+          </div>
+          <div class="grid-two">
+            <button @click="submitUser" :disabled="loading || !registerForm.name || (!editForm.personId && !registerForm.password)" class="btn-center">{{ loading ? '提交中...' : (editForm.personId ? '保存修改' : '创建用户') }}</button>
+            <button v-if="editForm.personId" @click="cancelEdit" :disabled="loading" class="mini-btn">取消编辑</button>
+          </div>
+          <div v-if="registerOk" class="ok-text">{{ registerOk }}</div>
         </div>
       </div>
 
@@ -81,23 +131,44 @@
           <div class="panel-title mb-0">用户列表</div>
           <button @click="loadUsers" :disabled="loading">刷新</button>
         </div>
+        <div class="grid-two">
+          <input v-model.trim="filters.keyword" placeholder="搜索用户名 / 邮箱 / ID" class="control" @keydown.enter.prevent="applyFilters" />
+          <input v-model.trim="filters.studentNo" placeholder="按学号筛选" class="control" @keydown.enter.prevent="applyFilters" />
+        </div>
+        <div class="grid-two mt-8">
+          <select v-model="filters.style" class="control">
+            <option value="">全部类型</option>
+            <option value="1">学生用户</option>
+            <option value="2">管理员</option>
+            <option value="3">企业用户</option>
+            <option value="4">教师用户</option>
+          </select>
+          <button @click="applyFilters" :disabled="loading" class="btn-center">查询</button>
+        </div>
         <table v-if="users.length" class="table-compact">
           <thead>
           <tr>
             <th class="w-90">ID</th>
             <th>用户名</th>
+            <th class="w-140">学号</th>
             <th class="w-160">邮箱</th>
-            <th class="w-110">类型</th>
-            <th class="w-90">操作</th>
+            <th class="w-160">角色</th>
+            <th class="w-280">操作</th>
           </tr>
           </thead>
           <tbody>
           <tr v-for="u in users" :key="u.personId">
             <td>{{ u.personId }}</td>
             <td>{{ u.name }}</td>
+            <td>{{ u.studentNo || '-' }}</td>
             <td>{{ u.mail || '-' }}</td>
-            <td>{{ roleName(u.style) }}</td>
-            <td><button @click="deleteUser(u)" :disabled="loading" class="danger-btn">删除</button></td>
+            <td>{{ roleSummary(u) }}</td>
+            <td>
+              <button @click="startEdit(u)" :disabled="loading" class="mini-btn">编辑</button>
+              <button @click="openArchive(u)" :disabled="loading" class="mini-btn">档案</button>
+              <button @click="openAcl(u)" :disabled="loading" class="mini-btn">权限</button>
+              <button @click="deleteUser(u)" :disabled="loading" class="danger-btn mini-btn">删除</button>
+            </td>
           </tr>
           </tbody>
         </table>
@@ -123,6 +194,240 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div v-if="canManageUsers()" class="panel section-divider">
+      <div class="split-header">
+        <div class="panel-title mb-0">用户权限覆盖（ACL）</div>
+        <div>
+          <button v-if="aclUser" @click="loadUserAcl(aclUser.personId)" :disabled="loading" class="mini-btn">刷新权限</button>
+          <button v-if="aclUser" @click="saveAcl" :disabled="loading" class="mini-btn">保存权限</button>
+        </div>
+      </div>
+
+      <div v-if="aclUser" class="small-list">
+        用户ID：<b>{{ aclUser.personId }}</b>，
+        用户名：<b>{{ aclUser.name }}</b>，
+        主角色：<b>{{ roleName(aclUser.style) }}</b>，
+        当前生效角色：<b>{{ roleName(aclUser.activeRole) }}</b>，
+        已分配角色：<b>{{ roleSummary(aclUser) }}</b>
+      </div>
+
+      <table v-if="aclEntries.length" class="table-compact mt-8">
+        <thead>
+        <tr>
+          <th class="w-140">模块</th>
+          <th class="w-120">默认权限</th>
+          <th class="w-120">当前生效</th>
+          <th class="w-90">启用覆盖</th>
+          <th>覆盖权限位</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="entry in aclEntries" :key="entry.targetCode">
+          <td>{{ entry.targetLabel }}</td>
+          <td>{{ permissionStateText(entry.defaultState) }}</td>
+          <td>{{ permissionStateText(entry.effectiveState) }}</td>
+          <td>
+            <label class="acl-perm-chip">
+              <input :checked="entry.overrideEnabled" type="checkbox" @change="setAclOverride(entry, $event.target.checked)" />
+              覆盖
+            </label>
+          </td>
+          <td>
+            <div class="acl-perm-row">
+              <label v-for="opt in aclPermissionOptions()" :key="entry.targetCode + '-' + opt.bit" class="acl-perm-chip">
+                <input
+                  :checked="(Number(entry.overrideState || 0) & opt.bit) === opt.bit"
+                  :disabled="!entry.overrideEnabled"
+                  type="checkbox"
+                  @change="setAclPermission(entry, opt.bit, $event.target.checked)" />
+                {{ opt.label }}
+              </label>
+              <span class="small-list">结果：{{ permissionStateText(entry.overrideEnabled ? entry.overrideState : entry.effectiveState) }}</span>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty">点击上方用户列表中的“权限”即可查看并配置 ACL。</div>
+      <div v-if="aclOk" class="ok-text">{{ aclOk }}</div>
+    </div>
+
+    <div v-if="!canManageUsers()" class="panel">
+      <div class="panel-title">档案维护说明</div>
+      <div class="archive-hint">
+        教师角色可以维护学生基础档案与求职档案。
+        你可以从“学生列表”点击“档案”进入，也可以直接在下方输入学生 ID 加载档案。
+      </div>
+      <div v-if="archiveStudentHints.length" class="small-list mt-8">
+        近期学生：<span v-for="item in archiveStudentHints.slice(0, 12)" :key="item.personId">#{{ item.personId }} {{ item.name || item.username }} </span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">学生档案维护</div>
+        <div>
+          <button v-if="archiveUser" @click="loadArchive" :disabled="loading" class="mini-btn">重新加载</button>
+          <button v-if="archiveUser" @click="saveArchive" :disabled="loading" class="mini-btn">保存档案</button>
+        </div>
+      </div>
+      <div class="grid-two">
+        <input v-model.trim="archiveTargetId" class="control" placeholder="输入学生ID，例如 10001" @keydown.enter.prevent="loadArchive" />
+        <button @click="loadArchive" :disabled="loading || !archiveTargetId" class="btn-center">加载档案</button>
+      </div>
+
+      <div v-if="archiveUser" class="section-divider">
+        <div class="small-list">
+          学生ID：<b>{{ archiveUser.personId }}</b>，
+          用户名：<b>{{ archiveUser.name }}</b>，
+          当前角色：<b>{{ roleSummary(archiveUser) }}</b>
+        </div>
+      </div>
+
+      <div v-if="archiveUser" class="grid-two">
+        <div class="panel">
+          <div class="panel-title">学生基础档案（StuInfo）</div>
+          <div class="form-stack">
+            <div class="grid-two">
+              <div>
+                <div class="field-label">姓名</div>
+                <input v-model.trim="archiveForm.realName" class="control" />
+              </div>
+              <div>
+                <div class="field-label">性别</div>
+                <input v-model.trim="archiveForm.sex" class="control" />
+              </div>
+            </div>
+            <div class="grid-two">
+              <div>
+                <div class="field-label">学号</div>
+                <input v-model.trim="archiveForm.studentNo" class="control" />
+              </div>
+              <div>
+                <div class="field-label">班级</div>
+                <input v-model.trim="archiveForm.className" class="control" />
+              </div>
+            </div>
+            <div class="grid-two">
+              <div>
+                <div class="field-label">年级</div>
+                <input v-model.trim="archiveForm.grade" class="control" />
+              </div>
+              <div>
+                <div class="field-label">学院</div>
+                <input v-model.trim="archiveForm.col" class="control" />
+              </div>
+            </div>
+            <div>
+              <div class="field-label">指导教师</div>
+              <input v-model.trim="archiveForm.teacher" class="control" />
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">求职档案（GetJobInfo）</div>
+          <div class="form-stack">
+            <div class="grid-two">
+              <div>
+                <div class="field-label">邮箱</div>
+                <input v-model.trim="archiveForm.email" class="control" />
+              </div>
+              <div>
+                <div class="field-label">电话</div>
+                <input v-model.trim="archiveForm.phone" class="control" />
+              </div>
+            </div>
+            <div class="grid-two">
+              <div>
+                <div class="field-label">地址</div>
+                <input v-model.trim="archiveForm.address" class="control" />
+              </div>
+              <div>
+                <div class="field-label">邮编</div>
+                <input v-model.trim="archiveForm.addrNum" class="control" />
+              </div>
+            </div>
+            <div class="grid-two">
+              <div>
+                <div class="field-label">学历</div>
+                <input v-model.trim="archiveForm.education" class="control" />
+              </div>
+              <div>
+                <div class="field-label">工作类型</div>
+                <input v-model.trim="archiveForm.type" class="control" />
+              </div>
+            </div>
+            <div class="grid-two">
+              <div>
+                <div class="field-label">期望岗位</div>
+                <input v-model.trim="archiveForm.workPosition" class="control" />
+              </div>
+              <div>
+                <div class="field-label">工作城市</div>
+                <input v-model.trim="archiveForm.workCity" class="control" />
+              </div>
+            </div>
+            <div>
+              <div class="field-label">期望薪资</div>
+              <input v-model.trim="archiveForm.wage" class="control" />
+            </div>
+            <div>
+              <div class="field-label">个人优势</div>
+              <textarea v-model="archiveForm.strong" rows="3" class="message-input"></textarea>
+            </div>
+            <div>
+              <div class="field-label">工作经历</div>
+              <textarea v-model="archiveForm.experience" rows="3" class="message-input"></textarea>
+            </div>
+            <div>
+              <div class="field-label">个人介绍</div>
+              <textarea v-model="archiveForm.introduction" rows="3" class="message-input"></textarea>
+            </div>
+            <div>
+              <div class="field-label">其他说明</div>
+              <textarea v-model="archiveForm.other" rows="3" class="message-input"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="archiveUser" class="panel section-divider">
+        <div class="split-header">
+          <div class="panel-title mb-0">学生简历库</div>
+          <div class="small-list">已上传 {{ archiveResumes.length }} 份简历文件</div>
+        </div>
+        <table v-if="archiveResumes.length" class="table-compact mt-8">
+          <thead>
+          <tr>
+            <th class="w-90">文件ID</th>
+            <th>文件名</th>
+            <th class="w-180">文件类型</th>
+            <th class="w-180">操作</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr v-for="file in archiveResumes" :key="file.fileId">
+            <td>{{ file.fileId }}</td>
+            <td>{{ file.fileName || ('resume_' + file.fileId) }}</td>
+            <td>{{ file.fileKind || '-' }}</td>
+            <td>
+              <button @click="previewArchiveResume(file)" :disabled="loading" class="mini-btn">预览</button>
+              <button @click="downloadArchiveResume(file)" :disabled="loading" class="mini-btn">下载</button>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+        <div v-else class="empty tight">该学生暂未上传简历文件。</div>
+      </div>
+
+      <div v-if="archiveUser" class="align-right">
+        <button @click="saveArchive" :disabled="loading" class="btn-center">保存学生档案</button>
+      </div>
+      <div v-if="archiveOk" class="ok-text">{{ archiveOk }}</div>
+      <div v-if="!archiveUser" class="empty tight">输入学生 ID 后即可加载并维护档案。</div>
     </div>
   </template>
 </div>

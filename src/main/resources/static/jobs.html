@@ -32,9 +32,12 @@
       <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
       <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
       <button class="active">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button @click="go('/discussion.html')">讨论区</button>
+      <button @click="go('/evaluation.html')">实习评分</button>
+      <button @click="go('/internship-logs.html')">实习日志</button>
       <button @click="go('/resume.html')">简历管理</button>
       <button @click="go('/profile.html')">个人信息</button>
-      <button v-if="Number(currentUser.style) === 2" @click="go('/register.html')">用户注册</button>
+      <button v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 4" @click="go('/register.html')">{{ Number(currentUser.style) === 4 ? '档案维护' : '用户与档案' }}</button>
       <button @click="logout">退出登录</button>
     </div>
   </div>
@@ -86,7 +89,7 @@
       <div class="split-header">
         <div class="panel-title mb-0">推荐岗位（算法评分）</div>
         <div>
-          <button @click="loadRecommendations" :disabled="loading">重算推荐</button>
+          <button @click="rebuildRecommendations" :disabled="loading">重算推荐</button>
           <button @click="loadRecommendationReport" :disabled="loading">刷新报表</button>
         </div>
       </div>
@@ -94,6 +97,7 @@
         曝光：{{ recommendationReport.exposures || 0 }}，点击：{{ recommendationReport.clicks || 0 }}，投递：{{ recommendationReport.delivers || 0 }}
         ，CTR：{{ recommendationReport.ctr || 0 }}%，CVR：{{ recommendationReport.cvr || 0 }}%
       </div>
+      <div class="small-list">推荐结果由离线兴趣建模与在线行为重排共同生成，适合在更新简历或求职偏好后重新计算。</div>
       <table v-if="recommendations.length" class="table-compact">
         <thead>
         <tr>

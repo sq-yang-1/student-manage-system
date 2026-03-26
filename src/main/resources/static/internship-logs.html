@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>实习日志</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html, body {
+      margin: 0;
+      background-color: #dfeaff;
+      font-family: "Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;
+    }
+    [v-cloak] {
+      display: none;
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #e8f0ff;
+      color: #1d4ed8;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .log-content {
+      white-space: pre-wrap;
+      line-height: 1.75;
+    }
+  </style>
+  <link rel="stylesheet" href="/css/students.css" />
+</head>
+<body>
+<div id="app" class="container" v-cloak>
+  <div class="topbar">
+    <div>
+      <h1>学生管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+    </div>
+    <div class="menu">
+      <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
+      <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button @click="go('/discussion.html')">讨论区</button>
+      <button @click="go('/evaluation.html')">实习评分</button>
+      <button class="active">实习日志</button>
+      <button @click="go('/resume.html')">简历管理</button>
+      <button @click="go('/profile.html')">个人信息</button>
+      <button v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 4" @click="go('/register.html')">{{ Number(currentUser.style) === 4 ? '档案维护' : '用户与档案' }}</button>
+      <button @click="logout">退出登录</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="status">
+      状态：
+      <span v-if="error" class="err">加载失败：{{ error }}</span>
+      <span v-else-if="loading">加载中...</span>
+      <span v-else class="ok">就绪</span>
+    </div>
+    <button @click="loadPage" :disabled="loading">刷新</button>
+  </div>
+
+  <div v-if="isStudentView()" class="grid-two">
+    <div class="panel">
+      <div class="panel-title">{{ editLogId ? '编辑实习日志' : '新增实习日志' }}</div>
+      <div class="form-stack">
+        <div v-if="unitHints.length">
+          <div class="field-label">可选关联单位</div>
+          <div class="chip-row">
+            <span v-for="item in unitHints" :key="item.unitId" class="chip" @click="form.unitId = String(item.unitId)">单位ID {{ item.unitId }}</span>
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">关联单位ID</div>
+            <input v-model.trim="form.unitId" type="number" class="control" placeholder="请输入企业ID" />
+          </div>
+          <div>
+            <div class="field-label">日志日期</div>
+            <input v-model="form.logDate" type="date" class="control" />
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">标题</div>
+            <input v-model.trim="form.title" class="control" placeholder="例如：第一周接口联调与环境熟悉" />
+          </div>
+          <div>
+            <div class="field-label">工时</div>
+            <input v-model.number="form.workHours" type="number" min="0" max="24" class="control" placeholder="如 8" />
+          </div>
+        </div>
+        <div>
+          <div class="field-label">日志内容</div>
+          <textarea v-model="form.content" rows="8" class="message-input" placeholder="记录今天的工作内容、问题、收获和进度"></textarea>
+        </div>
+        <div class="grid-two">
+          <button @click="submitLog" :disabled="loading || !form.unitId || !form.logDate || !form.title || !form.content" class="btn-center">{{ editLogId ? '保存修改' : '新增日志' }}</button>
+          <button v-if="editLogId" @click="resetForm" :disabled="loading" class="mini-btn">取消编辑</button>
+        </div>
+        <div v-if="logOk" class="ok-text">{{ logOk }}</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">我的实习日志</div>
+        <div>
+          <span>第 {{ myFilters.page }} 页</span>
+          <button @click="prevPage" :disabled="loading || myFilters.page <= 1" class="mini-btn">上一页</button>
+          <button @click="nextPage" :disabled="loading || !hasNext" class="mini-btn">下一页</button>
+        </div>
+      </div>
+      <div class="grid-two">
+        <input v-model.trim="myFilters.unitId" type="number" class="control" placeholder="按单位ID筛选" />
+        <button @click="applyFilters" :disabled="loading" class="btn-center">应用筛选</button>
+      </div>
+      <table v-if="myLogs.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-120">日期</th>
+          <th class="w-90">单位ID</th>
+          <th>标题</th>
+          <th class="w-90">工时</th>
+          <th class="w-160">更新时间</th>
+          <th class="w-180">操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="log in myLogs" :key="log.logId">
+          <td>{{ log.logDate || '-' }}</td>
+          <td>{{ log.unitId }}</td>
+          <td><a href="javascript:void(0)" @click="selectLog(log)" class="link-primary">{{ log.title }}</a></td>
+          <td>{{ log.workHours == null ? '-' : log.workHours }}</td>
+          <td>{{ log.updatedAt || log.createdAt || '-' }}</td>
+          <td>
+            <button @click="selectLog(log)" :disabled="loading" class="mini-btn">查看</button>
+            <button v-if="canEditLog(log)" @click="startEdit(log)" :disabled="loading" class="mini-btn">编辑</button>
+            <button v-if="canDeleteLog(log)" @click="removeLog(log)" :disabled="loading" class="danger-btn mini-btn">删除</button>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty">暂无实习日志，新增一条开始记录。</div>
+    </div>
+  </div>
+
+  <div v-else class="grid-two">
+    <div class="panel">
+      <div class="panel-title">日志筛选</div>
+      <div class="form-stack">
+        <input v-model.trim="filters.studentId" type="number" class="control" placeholder="按学生ID筛选" />
+        <input v-if="Number(currentUser.style) !== 3" v-model.trim="filters.unitId" type="number" class="control" placeholder="按单位ID筛选" />
+        <div class="grid-two">
+          <div>
+            <div class="field-label">开始日期</div>
+            <input v-model="filters.dateFrom" type="date" class="control" />
+          </div>
+          <div>
+            <div class="field-label">结束日期</div>
+            <input v-model="filters.dateTo" type="date" class="control" />
+          </div>
+        </div>
+        <button @click="applyFilters" :disabled="loading" class="btn-center">查询日志</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">日志列表</div>
+        <div>
+          <span>第 {{ filters.page }} 页</span>
+          <button @click="prevPage" :disabled="loading || filters.page <= 1" class="mini-btn">上一页</button>
+          <button @click="nextPage" :disabled="loading || !hasNext" class="mini-btn">下一页</button>
+        </div>
+      </div>
+      <table v-if="logs.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-120">日期</th>
+          <th class="w-90">学生ID</th>
+          <th class="w-110">学生</th>
+          <th class="w-90">单位ID</th>
+          <th class="w-110">单位</th>
+          <th>标题</th>
+          <th class="w-90">工时</th>
+          <th class="w-120">操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="log in logs" :key="log.logId">
+          <td>{{ log.logDate || '-' }}</td>
+          <td>{{ log.studentId }}</td>
+          <td>{{ log.studentName || '-' }}</td>
+          <td>{{ log.unitId }}</td>
+          <td>{{ log.unitName || '-' }}</td>
+          <td><a href="javascript:void(0)" @click="selectLog(log)" class="link-primary">{{ log.title }}</a></td>
+          <td>{{ log.workHours == null ? '-' : log.workHours }}</td>
+          <td>
+            <button @click="selectLog(log)" :disabled="loading" class="mini-btn">查看</button>
+            <button v-if="canDeleteLog(log)" @click="removeLog(log)" :disabled="loading" class="danger-btn mini-btn">删除</button>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty">暂无匹配的实习日志。</div>
+    </div>
+  </div>
+
+  <div v-if="selectedLog" class="panel section-divider">
+    <div class="split-header">
+      <div class="panel-title mb-0">{{ selectedLog.title }}</div>
+      <div class="small-list">
+        {{ selectedLog.logDate || '-' }} · 学生 {{ selectedLog.studentName || selectedLog.studentId }} · 单位 {{ selectedLog.unitName || selectedLog.unitId }}
+      </div>
+    </div>
+    <div class="small-list">工时：{{ selectedLog.workHours == null ? '-' : selectedLog.workHours }} 小时，更新时间：{{ selectedLog.updatedAt || selectedLog.createdAt || '-' }}</div>
+    <div class="detail-card log-content">{{ selectedLog.content }}</div>
+  </div>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script type="module" src="/js/pages/internship-logs-page.js"></script>
+</body>
+</html>

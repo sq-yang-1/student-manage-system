@@ -103,6 +103,7 @@ createApp({
       const value = Number(style);
       if (value === 2) return '管理员';
       if (value === 3) return '企业用户';
+      if (value === 4) return '教师用户';
       return '学生用户';
     },
     messageSenderLabel(message) {
@@ -549,6 +550,10 @@ createApp({
       } finally {
         this.loading = false;
       }
+    },
+    manageArchive(student) {
+      if (!student || !student.personId) return;
+      window.location.href = '/register.html?personId=' + encodeURIComponent(student.personId);
     }
   }
 }).mount('#app');

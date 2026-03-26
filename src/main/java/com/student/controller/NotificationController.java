@@ -5,10 +5,13 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.student.entity.Notification;
 import com.student.security.PersonPrincipal;
 import com.student.service.NotificationService;
+import com.student.service.NotificationStreamService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -18,9 +21,14 @@ import java.util.List;
 public class NotificationController {
 
     private final NotificationService notificationService;
+    private final NotificationStreamService notificationStreamService;
 
-    public NotificationController(NotificationService notificationService) {
+    public NotificationController(
+            NotificationService notificationService,
+            NotificationStreamService notificationStreamService
+    ) {
         this.notificationService = notificationService;
+        this.notificationStreamService = notificationStreamService;
     }
 
     public record NotificationResponse(
@@ -79,6 +87,11 @@ public class NotificationController {
                 .eq(Notification::getPersonId, personId)
                 .eq(Notification::getIsRead, 0));
         return new UnreadCountResponse(count);
+    }
+
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(@AuthenticationPrincipal PersonPrincipal principal) {
+        return notificationStreamService.subscribe(principal.getPerson().getPersonId());
     }
 
     @PatchMapping("/{notificationId}/read")

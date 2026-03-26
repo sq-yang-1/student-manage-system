@@ -6,9 +6,8 @@ import com.student.entity.StuInfo;
 import com.student.entity.Unit;
 import com.student.security.JwtService;
 import com.student.security.PersonPrincipal;
-import com.student.service.PersonService;
-import com.student.service.StuInfoService;
-import com.student.service.UnitService;
+import com.student.security.PersonPrincipalFactory;
+import com.student.service.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
@@ -31,7 +30,11 @@ public class AuthController {
     private final PersonService personService;
     private final StuInfoService stuInfoService;
     private final UnitService unitService;
+    private final GetJobInfoService getJobInfoService;
+    private final CaptchaService captchaService;
     private final PasswordEncoder passwordEncoder;
+    private final PersonPrincipalFactory principalFactory;
+    private final PersonRoleAssignmentService roleAssignmentService;
 
     public AuthController(
             AuthenticationManager authenticationManager,
@@ -39,19 +42,29 @@ public class AuthController {
             PersonService personService,
             StuInfoService stuInfoService,
             UnitService unitService,
-            PasswordEncoder passwordEncoder
+            GetJobInfoService getJobInfoService,
+            CaptchaService captchaService,
+            PasswordEncoder passwordEncoder,
+            PersonPrincipalFactory principalFactory,
+            PersonRoleAssignmentService roleAssignmentService
     ) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.personService = personService;
         this.stuInfoService = stuInfoService;
         this.unitService = unitService;
+        this.getJobInfoService = getJobInfoService;
+        this.captchaService = captchaService;
         this.passwordEncoder = passwordEncoder;
+        this.principalFactory = principalFactory;
+        this.roleAssignmentService = roleAssignmentService;
     }
 
     public record LoginRequest(
             @NotBlank(message = "用户名不能为空") String username,
-            @NotBlank(message = "密码不能为空") String password
+            @NotBlank(message = "密码不能为空") String password,
+            @NotBlank(message = "验证码ID不能为空") String captchaId,
+            @NotBlank(message = "验证码不能为空") String captchaCode
     ) {
     }
 
@@ -60,6 +73,13 @@ public class AuthController {
             String tokenType,
             Integer personId,
             String name,
+            Integer style,
+            java.util.List<Integer> roles
+    ) {
+    }
+
+    public record SwitchRoleRequest(
+            @NotNull(message = "角色不能为空")
             Integer style
     ) {
     }
@@ -102,7 +122,13 @@ public class AuthController {
 
             @Min(value = 1, message = "学生注册用户类型固定为1")
             @Max(value = 1, message = "学生注册用户类型固定为1")
-            Integer style
+            Integer style,
+
+            @NotBlank(message = "验证码ID不能为空")
+            String captchaId,
+
+            @NotBlank(message = "验证码不能为空")
+            String captchaCode
     ) {
     }
 
@@ -151,7 +177,13 @@ public class AuthController {
             @Size(max = 128, message = "官网长度不能超过128")
             String website,
 
-            String description
+            String description,
+
+            @NotBlank(message = "验证码ID不能为空")
+            String captchaId,
+
+            @NotBlank(message = "验证码不能为空")
+            String captchaCode
     ) {
     }
 
@@ -163,21 +195,55 @@ public class AuthController {
     ) {
     }
 
+    public record CaptchaResponse(
+            String captchaId,
+            String imageData,
+            Integer expiresInSeconds
+    ) {
+    }
+
+    public record ForgotPasswordRequest(
+            @NotBlank(message = "用户名不能为空")
+            String username,
+
+            @NotBlank(message = "邮箱不能为空")
+            @Email(message = "邮箱格式不正确")
+            String mail,
+
+            @NotBlank(message = "新密码不能为空")
+            @Size(min = 6, max = 32, message = "新密码长度需在6~32之间")
+            String newPassword,
+
+            @NotBlank(message = "验证码ID不能为空")
+            String captchaId,
+
+            @NotBlank(message = "验证码不能为空")
+            String captchaCode
+    ) {
+    }
+
+    public record MessageResponse(String message) {
+    }
+
+    @GetMapping("/captcha")
+    public CaptchaResponse captcha() {
+        CaptchaService.CaptchaChallenge challenge = captchaService.generateChallenge();
+        return new CaptchaResponse(
+                challenge.captchaId(),
+                challenge.imageData(),
+                challenge.expiresInSeconds()
+        );
+    }
+
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest req) {
+        captchaService.verifyOrThrow(req.captchaId(), req.captchaCode());
         try {
             Authentication auth = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(req.username(), req.password())
             );
             PersonPrincipal principal = (PersonPrincipal) auth.getPrincipal();
-            String token = jwtService.generateToken(principal);
-            return new LoginResponse(
-                    token,
-                    "Bearer",
-                    principal.getPerson().getPersonId(),
-                    principal.getPerson().getName(),
-                    principal.getPerson().getStyle()
-            );
+            return toLoginResponse(principal);
         } catch (BadCredentialsException ex) {
             throw new UnauthorizedException();
         }
@@ -187,6 +253,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public RegisterResponse register(@Valid @RequestBody RegisterRequest req) {
+        captchaService.verifyOrThrow(req.captchaId(), req.captchaCode());
         if (personService.existsByName(req.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "用户名已存在");
         }
@@ -197,6 +264,7 @@ public class AuthController {
         p.setMail(req.mail());
         p.setStyle(PersonStyle.STUDENT);
         personService.save(p);
+        roleAssignmentService.replaceAssignments(p.getPersonId(), PersonStyle.STUDENT, java.util.List.of());
 
         StuInfo info = new StuInfo();
         info.setPersonId(p.getPersonId());
@@ -208,6 +276,7 @@ public class AuthController {
         info.setCol(req.col());
         info.setTeacher(req.teacher());
         stuInfoService.save(info);
+        getJobInfoService.ensureStudentProfile(p.getPersonId(), req.name(), req.mail(), req.sex());
 
         return new RegisterResponse(p.getPersonId(), req.username(), req.name());
     }
@@ -216,6 +285,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public CompanyRegisterResponse registerCompany(@Valid @RequestBody CompanyRegisterRequest req) {
+        captchaService.verifyOrThrow(req.captchaId(), req.captchaCode());
         if (personService.existsByName(req.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "用户名已存在");
         }
@@ -229,6 +299,7 @@ public class AuthController {
         p.setMail(req.mail());
         p.setStyle(PersonStyle.COMPANY);
         personService.save(p);
+        roleAssignmentService.replaceAssignments(p.getPersonId(), PersonStyle.COMPANY, java.util.List.of());
 
         Unit unit = new Unit();
         unit.setUnitName(req.unitName());
@@ -248,19 +319,62 @@ public class AuthController {
         return new CompanyRegisterResponse(p.getPersonId(), req.username(), unit.getUnitId(), unit.getUnitName());
     }
 
+    @PostMapping("/forgot-password")
+    public MessageResponse forgotPassword(@Valid @RequestBody ForgotPasswordRequest req) {
+        captchaService.verifyOrThrow(req.captchaId(), req.captchaCode());
+
+        Person person = personService.getOne(
+                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Person>()
+                        .eq(Person::getName, req.username())
+                        .last("LIMIT 1")
+        );
+        if (person == null || person.getMail() == null || !person.getMail().equalsIgnoreCase(req.mail().trim())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "用户名与邮箱不匹配");
+        }
+
+        person.setPassword(passwordEncoder.encode(req.newPassword()));
+        personService.updateById(person);
+        return new MessageResponse("密码已重置，请使用新密码登录");
+    }
+
     @GetMapping("/me")
     public LoginResponse me(@AuthenticationPrincipal PersonPrincipal principal) {
+        Person current = personService.getById(principal.getPerson().getPersonId());
+        if (current == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "用户不存在");
+        }
+        return toLoginResponse(principalFactory.create(current, principal.getActiveRole()));
+    }
+
+    @PostMapping("/switch-role")
+    public LoginResponse switchRole(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @Valid @RequestBody SwitchRoleRequest req
+    ) {
+        Person current = personService.getById(principal.getPerson().getPersonId());
+        if (current == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "用户不存在");
+        }
+        PersonPrincipal switched = principalFactory.create(current, req.style());
+        if (!switched.getAssignedRoles().contains(req.style())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前账号未分配该角色");
+        }
+        return toLoginResponse(switched);
+    }
+
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public static class UnauthorizedException extends RuntimeException {
+    }
+
+    private LoginResponse toLoginResponse(PersonPrincipal principal) {
         String token = jwtService.generateToken(principal);
         return new LoginResponse(
                 token,
                 "Bearer",
                 principal.getPerson().getPersonId(),
                 principal.getPerson().getName(),
-                principal.getPerson().getStyle()
+                principal.getActiveRole(),
+                principal.getAssignedRoles()
         );
-    }
-
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public static class UnauthorizedException extends RuntimeException {
     }
 }

@@ -120,6 +120,39 @@
             box-shadow: 0 8px 16px rgba(15, 98, 254, 0.25);
         }
 
+        .captcha-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 160px 84px;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .captcha-image {
+            width: 160px;
+            height: 52px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+            background: #eef4ff;
+            cursor: pointer;
+            object-fit: cover;
+        }
+
+        .ghost-btn {
+            width: auto;
+            margin-top: 0;
+            min-height: 42px;
+            border-radius: 12px;
+            background: #e8efff;
+            color: #0f3fa8;
+            box-shadow: none;
+        }
+
+        .ghost-btn:hover:not(:disabled) {
+            transform: none;
+            box-shadow: none;
+            background: #d9e6ff;
+        }
+
         .err {
             margin-top: 12px;
             font-size: 13px;
@@ -168,5 +201,14 @@
             .tabs button {
                 flex: 1;
                 justify-content: center;
+            }
+
+            .captcha-row {
+                grid-template-columns: 1fr;
+            }
+
+            .captcha-image,
+            .ghost-btn {
+                width: 100%;
             }
         }

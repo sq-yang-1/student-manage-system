@@ -44,6 +44,7 @@ createApp({
       const value = Number(style);
       if (value === 2) return '管理员';
       if (value === 3) return '企业用户';
+      if (value === 4) return '教师用户';
       return '学生用户';
     },
     go(path) {

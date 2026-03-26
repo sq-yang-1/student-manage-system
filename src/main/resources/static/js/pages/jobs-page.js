@@ -8,6 +8,7 @@ import {
     fetchMyJobPreference,
     fetchMyJobs,
     fetchRecommendationReport,
+    rebuildJobRecommendations,
     trackJobBehavior,
     trackRecommendationExposures,
     updateMyJobPreference
@@ -67,6 +68,7 @@ createApp({
       const value = Number(style);
       if (value === 2) return '管理员';
       if (value === 3) return '企业用户';
+      if (value === 4) return '教师用户';
       return '学生用户';
     },
     go(path) {
@@ -168,6 +170,25 @@ createApp({
       } catch (e) {
         this.error = e.message || '未知错误';
         this.recommendations = [];
+      } finally {
+        this.loading = false;
+      }
+    },
+    async rebuildRecommendations() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const rebuildResp = await rebuildJobRecommendations(getAuthHeader());
+        if (handleUnauthorized(rebuildResp)) return;
+        if (!rebuildResp.ok) {
+          const text = await readErrorText(rebuildResp);
+          throw new Error('重算推荐失败（HTTP ' + rebuildResp.status + '）' + (text ? '：' + text : ''));
+        }
+        await this.loadRecommendations();
+        await this.loadRecommendationReport();
+      } catch (e) {
+        this.error = e.message || '未知错误';
       } finally {
         this.loading = false;
       }

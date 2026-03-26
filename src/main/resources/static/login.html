@@ -18,10 +18,13 @@
 </head>
 <body>
 <div id="app" class="card" v-cloak>
-    <h1>{{ mode === 'login' ? '系统登录' : '用户注册' }}</h1>
+    <h1>{{ mode === 'login' ? '系统登录' : (mode === 'register' ? '用户注册' : '找回密码') }}</h1>
     <p class="sub" v-if="mode === 'login'">使用 <code>Person.Name</code> 作为用户名、<code>Person.Password</code> 作为密码。</p>
-    <p class="sub" v-else>
+    <p class="sub" v-else-if="mode === 'register'">
         请选择注册类型：学生注册会写入 <code>Person</code> + <code>StuInfo</code>；企业注册会写入 <code>Person</code> + <code>Unit</code>。
+    </p>
+    <p class="sub" v-else>
+        使用用户名、已绑定邮箱和验证码重置密码，不依赖外部邮件服务。
     </p>
 
     <div class="tabs">
@@ -29,6 +32,8 @@
         <button v-else @click="switchMode('login')">登录</button>
         <button class="active" v-if="mode==='register'">注册</button>
         <button v-else @click="switchMode('register')">注册</button>
+        <button class="active" v-if="mode==='reset'">找回密码</button>
+        <button v-else @click="switchMode('reset')">找回密码</button>
     </div>
 
     <form v-if="mode==='login'" @submit.prevent="login">
@@ -38,12 +43,19 @@
         <label>密码</label>
         <input v-model="password" type="password" autocomplete="current-password" placeholder="请输入密码" />
 
-        <button type="submit" :disabled="loading || !username || !password">
+        <label>验证码</label>
+        <div class="captcha-row">
+            <input v-model.trim="captcha.code" placeholder="请输入验证码" />
+            <img v-if="captcha.imageData" :src="captcha.imageData" alt="验证码" class="captcha-image" @click="refreshCaptcha" />
+            <button type="button" class="ghost-btn" @click="refreshCaptcha" :disabled="loading">换一张</button>
+        </div>
+
+        <button type="submit" :disabled="loading || !username || !password || !captcha.code">
             {{ loading ? '登录中...' : '登录' }}
         </button>
     </form>
 
-    <form v-else @submit.prevent="register">
+    <form v-else-if="mode==='register'" @submit.prevent="register">
         <label>注册类型</label>
         <select v-model="regType">
             <option value="student">学生用户</option>
@@ -113,13 +125,43 @@
             <input v-model.trim="company.description" placeholder="简单介绍一下单位" />
         </div>
 
+        <label>验证码</label>
+        <div class="captcha-row">
+            <input v-model.trim="captcha.code" placeholder="请输入验证码" />
+            <img v-if="captcha.imageData" :src="captcha.imageData" alt="验证码" class="captcha-image" @click="refreshCaptcha" />
+            <button type="button" class="ghost-btn" @click="refreshCaptcha" :disabled="loading">换一张</button>
+        </div>
+
         <button type="submit"
                 :disabled="loading
                 || !reg.username
                 || !reg.password
+                || !captcha.code
                 || (regType==='student' && (!reg.name || !reg.no))
                 || (regType==='company' && !company.unitName)">
             {{ loading ? '注册中...' : '注册' }}
+        </button>
+    </form>
+
+    <form v-else @submit.prevent="resetPassword">
+        <label>用户名</label>
+        <input v-model.trim="reset.username" autocomplete="username" placeholder="请输入用户名" />
+
+        <label>绑定邮箱</label>
+        <input v-model.trim="reset.mail" autocomplete="email" placeholder="请输入注册时邮箱" />
+
+        <label>新密码</label>
+        <input v-model="reset.newPassword" type="password" autocomplete="new-password" placeholder="请输入新的登录密码" />
+
+        <label>验证码</label>
+        <div class="captcha-row">
+            <input v-model.trim="reset.captchaCode" placeholder="请输入验证码" />
+            <img v-if="reset.imageData" :src="reset.imageData" alt="验证码" class="captcha-image" @click="refreshResetCaptcha" />
+            <button type="button" class="ghost-btn" @click="refreshResetCaptcha" :disabled="loading">换一张</button>
+        </div>
+
+        <button type="submit" :disabled="loading || !reset.username || !reset.mail || !reset.newPassword || !reset.captchaCode">
+            {{ loading ? '提交中...' : '重置密码' }}
         </button>
     </form>
 

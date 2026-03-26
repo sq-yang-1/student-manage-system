@@ -34,22 +34,26 @@
       <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
       <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
       <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button @click="go('/discussion.html')">讨论区</button>
+      <button @click="go('/evaluation.html')">实习评分</button>
+      <button @click="go('/internship-logs.html')">实习日志</button>
       <button class="active">简历管理</button>
       <button>通知中心（{{ unreadNotificationCount }}）</button>
       <button @click="go('/profile.html')">个人信息</button>
-      <button v-if="Number(currentUser.style) === 2" @click="go('/register.html')">用户注册</button>
+      <button v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 4" @click="go('/register.html')">{{ Number(currentUser.style) === 4 ? '档案维护' : '用户与档案' }}</button>
       <button @click="logout">退出登录</button>
     </div>
   </div>
 
   <div class="toolbar">
-    <div class="status">
-      状态：
-      <span v-if="error" class="err">加载失败：{{ error }}</span>
-      <span v-else-if="loading">加载中...</span>
-      <span v-else class="ok">就绪</span>
-    </div>
-    <button @click="loadResumePage" :disabled="loading">刷新</button>
+      <div class="status">
+        状态：
+        <span v-if="error" class="err">加载失败：{{ error }}</span>
+        <span v-else-if="loading">加载中...</span>
+        <span v-else class="ok">就绪</span>
+        <span v-if="liveNotificationState" class="small-list"> · {{ liveNotificationState }}</span>
+      </div>
+      <button @click="loadResumePage" :disabled="loading">刷新</button>
   </div>
 
   <div v-if="Number(currentUser.style) === 1" class="grid-two">
@@ -77,7 +81,10 @@
     <div class="panel">
       <div class="split-header">
         <div class="panel-title mb-0">我的简历文件</div>
-        <button @click="loadResumes" :disabled="loading">刷新</button>
+        <div>
+          <button @click="loadResumes" :disabled="loading">刷新</button>
+          <button @click="exportResumeWorkbook" :disabled="loading" class="mini-btn">导出 Excel</button>
+        </div>
       </div>
       <table v-if="resumes.length" class="table-compact">
         <thead>
@@ -85,7 +92,7 @@
           <th class="w-90">ID</th>
           <th>文件名</th>
           <th class="w-180">类型</th>
-          <th class="w-120">操作</th>
+          <th class="w-180">操作</th>
         </tr>
         </thead>
         <tbody>
@@ -93,7 +100,10 @@
           <td>{{ f.fileId }}</td>
           <td>{{ f.fileName }}</td>
           <td>{{ f.fileKind || '-' }}</td>
-          <td><button @click="downloadResume(f)" :disabled="loading">下载</button></td>
+          <td>
+            <button @click="previewResume(f)" :disabled="loading" class="mini-btn">在线预览</button>
+            <button @click="downloadResume(f)" :disabled="loading" class="mini-btn">下载</button>
+          </td>
         </tr>
         </tbody>
       </table>
@@ -113,7 +123,7 @@
           <th>简历文件</th>
           <th class="w-120">当前状态</th>
           <th class="w-180">投递时间</th>
-          <th class="w-120">操作</th>
+          <th class="w-220">操作</th>
         </tr>
         </thead>
         <tbody>
@@ -125,7 +135,9 @@
             <td>{{ d.statusName || '-' }}</td>
             <td>{{ d.createdAt || '-' }}</td>
             <td>
-              <button @click="loadStatusHistory(d)" :disabled="loading">状态历史</button>
+              <button @click="loadStatusHistory(d)" :disabled="loading" class="mini-btn">状态历史</button>
+              <button v-if="canWithdrawDelivery(d)" @click="withdrawMyDelivery(d)" :disabled="loading" class="mini-btn">撤回</button>
+              <button v-if="canDeleteDelivery(d)" @click="deleteMyDelivery(d)" :disabled="loading" class="danger-btn mini-btn">删除</button>
             </td>
           </tr>
           <tr v-if="statusHistoryByDelivery[d.deliveryId] && statusHistoryByDelivery[d.deliveryId].length">
@@ -182,12 +194,7 @@
       <div class="panel-title mb-0">本企业收到的简历投递</div>
       <div>
         <select v-model="companyDeliveryStatusFilter" :disabled="loading">
-          <option value="">全部状态</option>
-          <option value="0">投递中</option>
-          <option value="1">已查看</option>
-          <option value="2">面试中</option>
-          <option value="3">已录用</option>
-          <option value="4">已淘汰</option>
+          <option v-for="opt in deliveryFilterOptions" :key="opt.value || 'all'" :value="opt.value">{{ opt.label }}</option>
         </select>
         <button @click="applyCompanyDeliveryFilter" :disabled="loading">按状态筛选</button>
       </div>
@@ -292,7 +299,7 @@
     <div v-else class="empty">暂无通知。</div>
   </div>
 
-  <div v-if="Number(currentUser.style) !== 1 && Number(currentUser.style) !== 3" class="empty">管理员暂无独立简历管理页面内容。</div>
+  <div v-if="Number(currentUser.style) !== 1 && Number(currentUser.style) !== 3" class="empty">当前角色暂无独立简历文件视图，可继续使用下方通知中心。</div>
 </div>
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <script type="module" src="/js/pages/resume-page.js"></script>

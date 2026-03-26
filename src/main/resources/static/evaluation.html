@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>实习评分</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html, body {
+      margin: 0;
+      background-color: #dfeaff;
+      font-family: "Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;
+    }
+    [v-cloak] {
+      display: none;
+    }
+  </style>
+  <link rel="stylesheet" href="/css/students.css" />
+</head>
+<body>
+<div id="app" class="container" v-cloak>
+  <div class="topbar">
+    <div>
+      <h1>学生管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+    </div>
+    <div class="menu">
+      <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
+      <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
+      <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button @click="go('/discussion.html')">讨论区</button>
+      <button class="active">实习评分</button>
+      <button @click="go('/internship-logs.html')">实习日志</button>
+      <button @click="go('/resume.html')">简历管理</button>
+      <button @click="go('/profile.html')">个人信息</button>
+      <button v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 4" @click="go('/register.html')">{{ Number(currentUser.style) === 4 ? '档案维护' : '用户与档案' }}</button>
+      <button @click="logout">退出登录</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="status">
+      状态：
+      <span v-if="error" class="err">加载失败：{{ error }}</span>
+      <span v-else-if="loading">加载中...</span>
+      <span v-else class="ok">就绪</span>
+    </div>
+    <button @click="loadPage" :disabled="loading">刷新</button>
+  </div>
+
+  <div v-if="Number(currentUser.style) === 1" class="panel">
+    <div class="split-header">
+      <div class="panel-title mb-0">我的实习评分</div>
+      <button @click="loadPage" :disabled="loading">刷新</button>
+    </div>
+    <table v-if="scores.length" class="table-compact">
+      <thead>
+      <tr>
+        <th class="w-80">排名</th>
+        <th class="w-120">单位</th>
+        <th class="w-90">出勤</th>
+        <th class="w-90">技能</th>
+        <th class="w-90">态度</th>
+        <th class="w-90">报告</th>
+        <th class="w-90">综合</th>
+        <th>评语</th>
+        <th class="w-160">更新时间</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr v-for="item in scores" :key="item.scoreId">
+        <td>{{ item.rank || '-' }}</td>
+        <td>{{ item.unitName || '-' }}</td>
+        <td>{{ item.attendanceScore }}</td>
+        <td>{{ item.skillScore }}</td>
+        <td>{{ item.attitudeScore }}</td>
+        <td>{{ item.reportScore }}</td>
+        <td><b>{{ item.finalScore }}</b></td>
+        <td>{{ item.comment || '-' }}</td>
+        <td>{{ item.updatedAt || item.createdAt || '-' }}</td>
+      </tr>
+      </tbody>
+    </table>
+    <div v-else class="empty">暂无评分记录，等待企业或管理员录入。</div>
+  </div>
+
+  <div v-else class="grid-two">
+    <div class="panel">
+      <div class="panel-title">录入/更新实习评分</div>
+      <div class="form-stack">
+        <div>
+          <div class="field-label">学生ID</div>
+          <input v-model.number="scoreForm.studentId" type="number" class="control" placeholder="请输入学生ID" />
+        </div>
+        <div v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 4">
+          <div class="field-label">单位ID（管理员/教师必填）</div>
+          <input v-model.number="scoreForm.unitId" type="number" class="control" placeholder="请输入单位ID" />
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">出勤成绩</div>
+            <input v-model.number="scoreForm.attendanceScore" type="number" min="0" max="100" class="control" />
+          </div>
+          <div>
+            <div class="field-label">技能成绩</div>
+            <input v-model.number="scoreForm.skillScore" type="number" min="0" max="100" class="control" />
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">态度成绩</div>
+            <input v-model.number="scoreForm.attitudeScore" type="number" min="0" max="100" class="control" />
+          </div>
+          <div>
+            <div class="field-label">报告成绩</div>
+            <input v-model.number="scoreForm.reportScore" type="number" min="0" max="100" class="control" />
+          </div>
+        </div>
+        <div>
+          <div class="field-label">评语</div>
+          <textarea v-model="scoreForm.comment" rows="4" class="message-input" placeholder="例如：沟通积极，任务完成质量高"></textarea>
+        </div>
+        <button @click="saveScore" :disabled="loading || !scoreForm.studentId" class="btn-center">保存评分</button>
+        <div v-if="scoreOk" class="ok-text">{{ scoreOk }}</div>
+      </div>
+
+      <div class="section-divider">
+        <div class="sub-title">筛选条件</div>
+        <div class="form-stack">
+          <input v-model.number="filters.studentId" type="number" class="control" placeholder="按学生ID筛选" />
+          <input v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 4" v-model.number="filters.unitId" type="number" class="control" placeholder="按单位ID筛选" />
+          <button @click="applyFilters" :disabled="loading" class="btn-center">应用筛选</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="split-header">
+        <div class="panel-title mb-0">评分列表</div>
+        <div>
+          <span>第 {{ filters.page }} 页</span>
+          <button @click="prevPage" :disabled="loading || filters.page <= 1" class="mini-btn">上一页</button>
+          <button @click="nextPage" :disabled="loading || !hasNext" class="mini-btn">下一页</button>
+        </div>
+      </div>
+      <table v-if="scores.length" class="table-compact">
+        <thead>
+        <tr>
+          <th class="w-80">排名</th>
+          <th class="w-90">学生ID</th>
+          <th class="w-120">学生</th>
+          <th class="w-90">单位ID</th>
+          <th class="w-120">单位</th>
+          <th class="w-90">综合</th>
+          <th class="w-200">评分明细</th>
+          <th>评语</th>
+          <th class="w-120">操作</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr v-for="item in scores" :key="item.scoreId">
+          <td>{{ item.rank || '-' }}</td>
+          <td>{{ item.studentId }}</td>
+          <td>{{ item.studentName || '-' }}</td>
+          <td>{{ item.unitId }}</td>
+          <td>{{ item.unitName || '-' }}</td>
+          <td><b>{{ item.finalScore }}</b></td>
+          <td>出勤{{ item.attendanceScore }} / 技能{{ item.skillScore }} / 态度{{ item.attitudeScore }} / 报告{{ item.reportScore }}</td>
+          <td>{{ item.comment || '-' }}</td>
+          <td>
+            <button @click="fillFromScore(item)" :disabled="loading" class="mini-btn">复用</button>
+            <button @click="deleteScore(item)" :disabled="loading" class="danger-btn mini-btn">删除</button>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+      <div v-else class="empty">暂无评分记录。</div>
+    </div>
+  </div>
+</div>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script type="module" src="/js/pages/evaluation-page.js"></script>
+</body>
+</html>

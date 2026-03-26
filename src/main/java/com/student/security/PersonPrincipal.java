@@ -6,33 +6,51 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 public class PersonPrincipal implements UserDetails {
 
     private final Person person;
+    private final List<Integer> assignedRoles;
+    private final Integer activeRole;
 
     public PersonPrincipal(Person person) {
+        this(person, List.of(person.getStyle()), person.getStyle());
+    }
+
+    public PersonPrincipal(Person person, List<Integer> assignedRoles, Integer activeRole) {
         this.person = Objects.requireNonNull(person, "person must not be null");
+        this.assignedRoles = List.copyOf(PersonStyle.normalizeRoles(assignedRoles, person.getStyle()));
+        this.activeRole = activeRole == null ? person.getStyle() : activeRole;
     }
 
     public Person getPerson() {
         return person;
     }
 
+    public List<Integer> getAssignedRoles() {
+        return assignedRoles;
+    }
+
+    public Integer getActiveRole() {
+        return activeRole;
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        Integer style = person.getStyle();
-        // Style: 1学生, 2管理员, 3企业
-        if (style != null && style == PersonStyle.ADMIN) {
-            return List.of(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        Set<String> authorities = new LinkedHashSet<>();
+        Integer effectiveRole = PersonStyle.isValid(activeRole) ? activeRole : person.getStyle();
+        authorities.add(PersonStyle.authorityOf(effectiveRole));
+        if (effectiveRole != null && effectiveRole == PersonStyle.STUDENT) {
+            authorities.add("ROLE_USER");
         }
-        if (style != null && style == PersonStyle.COMPANY) {
-            return List.of(new SimpleGrantedAuthority("ROLE_COMPANY"));
+        if (authorities.isEmpty() && !assignedRoles.isEmpty()) {
+            authorities.add(PersonStyle.authorityOf(assignedRoles.get(0)));
         }
-        return List.of(new SimpleGrantedAuthority("ROLE_USER"));
+        if (authorities.isEmpty()) {
+            authorities.add(PersonStyle.authorityOf(person.getStyle()));
+        }
+        return authorities.stream().map(SimpleGrantedAuthority::new).toList();
     }
 
     @Override

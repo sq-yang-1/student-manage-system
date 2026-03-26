@@ -13,6 +13,11 @@
     [v-cloak] {
       display: none;
     }
+    .role-switch-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
   </style>
   <link rel="stylesheet" href="/css/students.css" />
 </head>
@@ -27,9 +32,12 @@
       <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
       <button v-if="Number(currentUser.style) === 2" @click="go('/units.html')">企业管理</button>
       <button @click="go('/jobs.html')">{{ Number(currentUser.style) === 1 ? '岗位推荐' : '岗位管理' }}</button>
+      <button @click="go('/discussion.html')">讨论区</button>
+      <button @click="go('/evaluation.html')">实习评分</button>
+      <button @click="go('/internship-logs.html')">实习日志</button>
       <button @click="go('/resume.html')">简历管理</button>
       <button class="active">个人信息</button>
-      <button v-if="Number(currentUser.style) === 2" @click="go('/register.html')">用户注册</button>
+      <button v-if="Number(currentUser.style) === 2 || Number(currentUser.style) === 4" @click="go('/register.html')">{{ Number(currentUser.style) === 4 ? '档案维护' : '用户与档案' }}</button>
       <button @click="logout">退出登录</button>
     </div>
   </div>
@@ -52,6 +60,7 @@
         <div>用户名：<b>{{ profile.username }}</b></div>
         <div>邮箱：<b>{{ profile.mail || '-' }}</b></div>
         <div>用户类型：<b>{{ roleName(profile.style) }}</b></div>
+        <div>已分配角色：<b>{{ assignedRoleText() || roleName(profile.style) }}</b></div>
         <div>简历文件数：<b>{{ profile.resumeCount }}</b></div>
         <div>相关留言数：<b>{{ profile.messageCount }}</b></div>
       </div>
@@ -61,15 +70,38 @@
         <button @click="deleteMyAccount" :disabled="loading" class="danger-btn">注销当前账号</button>
       </div>
 
-      <div v-if="profile && profile.stuInfo" class="section-divider">
-        <div class="sub-title">学生信息（StuInfo）</div>
-        <div class="kv-grid compact">
-          <div>姓名：<b>{{ profile.stuInfo.name || '-' }}</b></div>
-          <div>学号：<b>{{ profile.stuInfo.no || '-' }}</b></div>
-          <div>班级：<b>{{ profile.stuInfo.className || '-' }}</b></div>
-          <div>年级：<b>{{ profile.stuInfo.grade || '-' }}</b></div>
-          <div>学院：<b>{{ profile.stuInfo.col || '-' }}</b></div>
-          <div>教师：<b>{{ profile.stuInfo.teacher || '-' }}</b></div>
+      <div v-if="profile && availableRoles().length > 1" class="section-divider">
+        <div class="sub-title">角色切换</div>
+        <div class="small-list">当前激活角色：{{ roleName(currentUser.style) }}</div>
+        <div class="role-switch-row">
+          <button v-for="role in availableRoles()"
+                  :key="role"
+                  @click="switchActiveRole(role)"
+                  :disabled="loading || Number(currentUser.style) === Number(role)"
+                  class="mini-btn">{{ roleName(role) }}</button>
+        </div>
+        <div v-if="roleOk" class="ok-text">{{ roleOk }}</div>
+      </div>
+
+      <div v-if="profile" class="section-divider">
+        <div class="sub-title">账号维护</div>
+        <div class="form-stack">
+          <div>
+            <div class="field-label">邮箱</div>
+            <input v-model.trim="profileForm.mail" class="control" placeholder="请输入邮箱" />
+          </div>
+          <div class="grid-two">
+            <div>
+              <div class="field-label">当前密码</div>
+              <input v-model="profileForm.currentPassword" type="password" class="control" placeholder="如需修改密码请填写" />
+            </div>
+            <div>
+              <div class="field-label">新密码</div>
+              <input v-model="profileForm.newPassword" type="password" class="control" placeholder="6-32位" />
+            </div>
+          </div>
+          <button @click="saveProfile" :disabled="loading" class="btn-center">保存账号信息</button>
+          <div v-if="profileOk" class="ok-text">{{ profileOk }}</div>
         </div>
       </div>
     </div>
@@ -90,6 +122,128 @@
         <div>简介：<b>{{ profile.unit.description || '暂无简介' }}</b></div>
       </div>
       <div v-else class="empty tight">当前账号未关联单位信息。</div>
+    </div>
+  </div>
+
+  <div v-if="Number(currentUser.style) === 1" class="grid-two">
+    <div class="panel">
+      <div class="panel-title">学生基础信息（StuInfo）</div>
+      <div class="form-stack">
+        <div class="grid-two">
+          <div>
+            <div class="field-label">姓名</div>
+            <input v-model.trim="stuInfoForm.name" class="control" />
+          </div>
+          <div>
+            <div class="field-label">性别</div>
+            <input v-model.trim="stuInfoForm.sex" class="control" />
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">学号</div>
+            <input v-model.trim="stuInfoForm.no" class="control" />
+          </div>
+          <div>
+            <div class="field-label">班级</div>
+            <input v-model.trim="stuInfoForm.className" class="control" />
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">年级</div>
+            <input v-model.trim="stuInfoForm.grade" class="control" />
+          </div>
+          <div>
+            <div class="field-label">学院</div>
+            <input v-model.trim="stuInfoForm.col" class="control" />
+          </div>
+        </div>
+        <div>
+          <div class="field-label">指导教师</div>
+          <input v-model.trim="stuInfoForm.teacher" class="control" />
+        </div>
+        <button @click="saveStuInfo" :disabled="loading" class="btn-center">保存基础信息</button>
+        <div v-if="stuInfoOk" class="ok-text">{{ stuInfoOk }}</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">个人求职档案（GetJobInfo）</div>
+      <div class="form-stack">
+        <div class="grid-two">
+          <div>
+            <div class="field-label">姓名</div>
+            <input v-model.trim="jobInfoForm.name" class="control" />
+          </div>
+          <div>
+            <div class="field-label">性别</div>
+            <input v-model.trim="jobInfoForm.sex" class="control" />
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">邮箱</div>
+            <input v-model.trim="jobInfoForm.email" class="control" />
+          </div>
+          <div>
+            <div class="field-label">电话</div>
+            <input v-model.trim="jobInfoForm.phone" class="control" />
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">联系地址</div>
+            <input v-model.trim="jobInfoForm.address" class="control" />
+          </div>
+          <div>
+            <div class="field-label">邮编</div>
+            <input v-model.trim="jobInfoForm.addrNum" class="control" />
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">学历</div>
+            <input v-model.trim="jobInfoForm.education" class="control" />
+          </div>
+          <div>
+            <div class="field-label">工作类型</div>
+            <input v-model.trim="jobInfoForm.type" class="control" />
+          </div>
+        </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">期望岗位</div>
+            <input v-model.trim="jobInfoForm.workPosition" class="control" />
+          </div>
+          <div>
+            <div class="field-label">工作城市</div>
+            <input v-model.trim="jobInfoForm.workCity" class="control" />
+          </div>
+        </div>
+        <div>
+          <div class="field-label">期望薪资</div>
+          <input v-model.trim="jobInfoForm.wage" class="control" />
+        </div>
+        <div>
+          <div class="field-label">个人优势</div>
+          <textarea v-model="jobInfoForm.strong" rows="3" class="message-input"></textarea>
+        </div>
+        <div>
+          <div class="field-label">工作经历</div>
+          <textarea v-model="jobInfoForm.experience" rows="3" class="message-input"></textarea>
+        </div>
+        <div>
+          <div class="field-label">个人介绍</div>
+          <textarea v-model="jobInfoForm.introduction" rows="3" class="message-input"></textarea>
+        </div>
+        <div>
+          <div class="field-label">其他说明</div>
+          <textarea v-model="jobInfoForm.other" rows="3" class="message-input"></textarea>
+        </div>
+        <button @click="saveJobInfo" :disabled="loading" class="btn-center">保存求职档案</button>
+        <div v-if="jobInfoOk" class="ok-text">{{ jobInfoOk }}</div>
+      </div>
     </div>
   </div>
 </div>

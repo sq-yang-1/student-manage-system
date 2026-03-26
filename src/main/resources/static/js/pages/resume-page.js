@@ -1,25 +1,29 @@
-import {clearAuth, ensureAuthed, getAuthHeader, redirectToLogin} from '../common/auth.js';
+import {buildAuthedUrl, clearAuth, ensureAuthed, getAuthHeader, redirectToLogin} from '../common/auth.js';
 import {handleUnauthorized, readErrorText} from '../common/http.js';
 import {
-  ackInterview,
-  createInterview as apiCreateInterview,
-  downloadDeliveredResume as apiDownloadDeliveredResume,
-  downloadResume as apiDownloadResume,
-  fetchDeliveryInterviews,
-  fetchDeliveryStatusHistory,
-  fetchMyDeliveries,
-  fetchMyInterviews,
-  fetchNotifications,
-  fetchNotificationUnreadCount,
-  fetchProfile,
-  fetchResumes,
-  fetchStuInfo,
-  fetchUnitDeliveries,
-  previewDeliveredResume as apiPreviewDeliveredResume,
-  readAllNotifications,
-  readNotification,
-  updateDeliveryStatus as apiUpdateDeliveryStatus,
-  uploadResume as apiUploadResume
+    ackInterview,
+    createInterview as apiCreateInterview,
+    deleteDelivery as apiDeleteDelivery,
+    downloadDeliveredResume as apiDownloadDeliveredResume,
+    downloadResume as apiDownloadResume,
+    exportResumeWorkbook as apiExportResumeWorkbook,
+    fetchDeliveryInterviews,
+    fetchDeliveryStatusHistory,
+    fetchMyDeliveries,
+    fetchMyInterviews,
+    fetchNotifications,
+    fetchNotificationUnreadCount,
+    fetchProfile,
+    fetchResumes,
+    fetchStuInfo,
+    fetchUnitDeliveries,
+    previewDeliveredResume as apiPreviewDeliveredResume,
+    previewResume as apiPreviewResume,
+    readAllNotifications,
+    readNotification,
+    updateDeliveryStatus as apiUpdateDeliveryStatus,
+    uploadResume as apiUploadResume,
+    withdrawDelivery as apiWithdrawDelivery
 } from '../students/api.js';
 
 const { createApp } = window.Vue;
@@ -51,12 +55,23 @@ createApp({
       companyStatusDrafts: {},
       notifications: [],
       unreadNotificationCount: 0,
+      liveNotificationState: '',
+      notificationStream: null,
       statusOptions: [
         { value: 0, label: '投递中' },
         { value: 1, label: '已查看' },
         { value: 2, label: '面试中' },
         { value: 3, label: '已录用' },
         { value: 4, label: '已淘汰' }
+      ],
+      deliveryFilterOptions: [
+        { value: '', label: '全部状态' },
+        { value: '0', label: '投递中' },
+        { value: '1', label: '已查看' },
+        { value: '2', label: '面试中' },
+        { value: '3', label: '已录用' },
+        { value: '4', label: '已淘汰' },
+        { value: '5', label: '已撤回' }
       ]
     };
   },
@@ -64,21 +79,69 @@ createApp({
     if (!ensureAuthed()) return;
     this.currentUser.name = localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
+    this.startNotificationStream();
     this.loadResumePage();
+  },
+  beforeUnmount() {
+    this.closeNotificationStream();
   },
   methods: {
     roleName(style) {
       const value = Number(style);
       if (value === 2) return '管理员';
       if (value === 3) return '企业用户';
+      if (value === 4) return '教师用户';
       return '学生用户';
     },
     go(path) {
       window.location.href = path;
     },
     logout() {
+      this.closeNotificationStream();
       clearAuth();
       redirectToLogin();
+    },
+    startNotificationStream() {
+      if (!window.EventSource || !ensureAuthed()) return;
+      this.closeNotificationStream();
+      try {
+        const stream = new window.EventSource(buildAuthedUrl('/api/v1/notifications/stream'));
+        stream.addEventListener('connected', () => {
+          this.liveNotificationState = '实时通知已连接';
+        });
+        stream.addEventListener('notification', async () => {
+          this.liveNotificationState = '收到新通知，已自动刷新';
+          await this.loadNotifications();
+          if (Number(this.currentUser.style) === 1) {
+            await this.loadMyDeliveries();
+            await this.loadMyInterviews();
+            return;
+          }
+          if (Number(this.currentUser.style) === 3) {
+            await this.loadCompanyDeliveries();
+          }
+        });
+        stream.onerror = () => {
+          this.liveNotificationState = '实时通知连接中断，浏览器会自动重连';
+        };
+        this.notificationStream = stream;
+      } catch (e) {
+        this.liveNotificationState = '当前浏览器不支持实时通知';
+      }
+    },
+    closeNotificationStream() {
+      if (this.notificationStream) {
+        this.notificationStream.close();
+        this.notificationStream = null;
+      }
+    },
+    canWithdrawDelivery(delivery) {
+      const status = Number(delivery?.status);
+      return status !== 2 && status !== 3 && status !== 5;
+    },
+    canDeleteDelivery(delivery) {
+      const status = Number(delivery?.status);
+      return status === 0 || status === 4 || status === 5;
     },
     async loadResumePage() {
       const style = Number(this.currentUser.style);
@@ -95,13 +158,12 @@ createApp({
         await this.loadNotifications();
         return;
       }
+      await this.loadNotifications();
       this.stuInfo = null;
       this.resumes = [];
       this.myDeliveries = [];
       this.myInterviews = [];
       this.companyDeliveries = [];
-      this.notifications = [];
-      this.unreadNotificationCount = 0;
     },
     async loadMyInterviews() {
       if (!ensureAuthed()) return;
@@ -265,6 +327,54 @@ createApp({
         const a = document.createElement('a');
         a.href = url;
         a.download = file.fileName || ('resume_' + file.fileId);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async previewResume(file) {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await apiPreviewResume(file.fileId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('预览失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        const blob = await resp.blob();
+        const url = window.URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async exportResumeWorkbook() {
+      if (!ensureAuthed()) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await apiExportResumeWorkbook(getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('导出失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+
+        const blob = await resp.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '个人履历.xlsx';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -444,6 +554,46 @@ createApp({
           throw new Error('加载状态历史失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
         }
         this.statusHistoryByDelivery[delivery.deliveryId] = await resp.json();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async withdrawMyDelivery(delivery) {
+      if (!ensureAuthed()) return;
+      if (!confirm('确认撤回这条投递记录吗？')) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await apiWithdrawDelivery(delivery.deliveryId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok) {
+          const text = await readErrorText(resp);
+          throw new Error('撤回失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        await this.loadMyDeliveries();
+        await this.loadNotifications();
+      } catch (e) {
+        this.error = e.message || '未知错误';
+      } finally {
+        this.loading = false;
+      }
+    },
+    async deleteMyDelivery(delivery) {
+      if (!ensureAuthed()) return;
+      if (!confirm('确认删除这条投递记录吗？删除后不可恢复。')) return;
+      this.loading = true;
+      this.error = '';
+      try {
+        const resp = await apiDeleteDelivery(delivery.deliveryId, getAuthHeader());
+        if (handleUnauthorized(resp)) return;
+        if (!resp.ok && resp.status !== 204) {
+          const text = await readErrorText(resp);
+          throw new Error('删除失败（HTTP ' + resp.status + '）' + (text ? '：' + text : ''));
+        }
+        delete this.statusHistoryByDelivery[delivery.deliveryId];
+        await this.loadMyDeliveries();
       } catch (e) {
         this.error = e.message || '未知错误';
       } finally {

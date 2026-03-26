@@ -2,6 +2,8 @@ package com.student.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.student.entity.*;
+import com.student.security.AclPermission;
+import com.student.security.AclTarget;
 import com.student.security.PersonPrincipal;
 import com.student.service.*;
 import jakarta.servlet.http.HttpServletResponse;
@@ -13,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 @RestController
@@ -28,6 +29,8 @@ public class JobController {
     private final AccessGuardService accessGuardService;
     private final JobBehaviorService jobBehaviorService;
     private final OperationAuditService operationAuditService;
+    private final RecommendationEngineService recommendationEngineService;
+    private final AclService aclService;
 
     public JobController(
             JobPostService jobPostService,
@@ -37,7 +40,9 @@ public class JobController {
             StudentUnitMessageService messageService,
             AccessGuardService accessGuardService,
             JobBehaviorService jobBehaviorService,
-            OperationAuditService operationAuditService
+            OperationAuditService operationAuditService,
+            RecommendationEngineService recommendationEngineService,
+            AclService aclService
     ) {
         this.jobPostService = jobPostService;
         this.unitService = unitService;
@@ -47,6 +52,8 @@ public class JobController {
         this.accessGuardService = accessGuardService;
         this.jobBehaviorService = jobBehaviorService;
         this.operationAuditService = operationAuditService;
+        this.recommendationEngineService = recommendationEngineService;
+        this.aclService = aclService;
     }
 
     public record JobPostResponse(
@@ -263,147 +270,34 @@ public class JobController {
             @RequestParam(value = "limit", required = false, defaultValue = "20") Integer limit
     ) {
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.RECOMMENDATION, AclPermission.READ, "无权限查看推荐岗位");
         if (style == null || style != PersonStyle.STUDENT) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可查看推荐岗位");
         }
 
         Integer studentId = principal.getPerson().getPersonId();
         int safeLimit = Math.max(1, Math.min(limit == null ? 20 : limit, 50));
+        return recommendationEngineService.recommendForStudent(studentId, safeLimit).stream()
+                .map(item -> new RecommendJobResponse(
+                        item.finalScore(),
+                        item.reasonWeights().stream().map(RecommendationEngineService.WeightedReason::reason).toList(),
+                        item.reasonWeights().stream()
+                                .map(reason -> new ReasonWeightResponse(reason.reason(), reason.weight()))
+                                .toList(),
+                        JobPostResponse.from(item.job(), item.unit())
+                ))
+                .toList();
+    }
 
-        GetJobInfo pref = getJobInfoService.getOne(new LambdaQueryWrapper<GetJobInfo>()
-                .eq(GetJobInfo::getPersonId, studentId)
-                .last("LIMIT 1"));
-
-        Set<Integer> deliveredUnitIds = new HashSet<>();
-        resumeDeliveryService.list(new LambdaQueryWrapper<ResumeDelivery>()
-                        .eq(ResumeDelivery::getStudentId, studentId))
-                .forEach(d -> deliveredUnitIds.add(d.getUnitId()));
-
-        Set<Integer> messagedUnitIds = new HashSet<>();
-        messageService.list(new LambdaQueryWrapper<StudentUnitMessage>()
-                        .eq(StudentUnitMessage::getStudentId, studentId))
-                .forEach(m -> messagedUnitIds.add(m.getUnitId()));
-
-        Set<String> deliveredUnitTypes = new HashSet<>();
-        for (Integer unitId : deliveredUnitIds) {
-            Unit unit = unitService.getById(unitId);
-            if (unit != null && hasText(unit.getUnitType())) {
-                deliveredUnitTypes.add(unit.getUnitType().trim().toLowerCase());
-            }
+    @PostMapping("/recommendations/rebuild")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void rebuildRecommendations(@AuthenticationPrincipal PersonPrincipal principal) {
+        Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.RECOMMENDATION, AclPermission.READ, "无权限重建推荐结果");
+        if (style == null || style != PersonStyle.STUDENT) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅学生可重建推荐结果");
         }
-
-        List<JobPost> jobs = jobPostService.list(new LambdaQueryWrapper<JobPost>()
-                .eq(JobPost::getStatus, 1)
-                .orderByDesc(JobPost::getCreatedAt));
-
-        List<RecommendJobResponse> recs = new ArrayList<>();
-        for (JobPost job : jobs) {
-            Unit unit = unitService.getById(job.getUnitId());
-            if (unit == null) continue;
-
-            int score = 0;
-            List<String> reasons = new ArrayList<>();
-            List<ReasonWeightResponse> reasonWeights = new ArrayList<>();
-
-            String prefCity = pref == null ? null : pref.getWorkCity();
-            if (hasText(prefCity) && containsIgnoreCase(job.getCity(), prefCity)) {
-                score += 30;
-                reasons.add("期望城市匹配");
-                reasonWeights.add(new ReasonWeightResponse("期望城市匹配", 30));
-            }
-
-            String prefType = pref == null ? null : pref.getType();
-            if (hasText(prefType) && containsIgnoreCase(job.getJobType(), prefType)) {
-                score += 15;
-                reasons.add("岗位类型匹配");
-                reasonWeights.add(new ReasonWeightResponse("岗位类型匹配", 15));
-            }
-
-            String prefPosition = pref == null ? null : pref.getWorkPosition();
-            if (hasText(prefPosition)) {
-                int hit = keywordHitScore(prefPosition, job.getTitle(), job.getDescription(), 25);
-                if (hit > 0) {
-                    score += hit;
-                    reasons.add("期望岗位关键词匹配");
-                    reasonWeights.add(new ReasonWeightResponse("期望岗位关键词匹配", hit));
-                }
-            }
-
-            String prefStrong = pref == null ? null : pref.getStrong();
-            if (hasText(prefStrong)) {
-                int hit = keywordHitScore(prefStrong, job.getDescription(), job.getTitle(), 10);
-                if (hit > 0) {
-                    score += hit;
-                    reasons.add("个人优势关键词匹配");
-                    reasonWeights.add(new ReasonWeightResponse("个人优势关键词匹配", hit));
-                }
-            }
-
-            String prefWage = pref == null ? null : pref.getWage();
-            int wageScore = salaryScore(prefWage, job.getSalaryMin(), job.getSalaryMax());
-            if (wageScore > 0) {
-                score += wageScore;
-                reasons.add("薪资区间接近");
-                reasonWeights.add(new ReasonWeightResponse("薪资区间接近", wageScore));
-            }
-
-            if (deliveredUnitIds.contains(job.getUnitId())) {
-                score += 10;
-                reasons.add("你曾向该企业投递过简历");
-                reasonWeights.add(new ReasonWeightResponse("你曾向该企业投递过简历", 10));
-            }
-            if (messagedUnitIds.contains(job.getUnitId())) {
-                score += 8;
-                reasons.add("你与该企业有历史沟通");
-                reasonWeights.add(new ReasonWeightResponse("你与该企业有历史沟通", 8));
-            }
-            if (hasText(unit.getUnitType())
-                    && deliveredUnitTypes.contains(unit.getUnitType().trim().toLowerCase())) {
-                score += 7;
-                reasons.add("与历史投递企业类型相似");
-                reasonWeights.add(new ReasonWeightResponse("与历史投递企业类型相似", 7));
-            }
-
-            if (job.getCreatedAt() != null) {
-                long days = Math.max(0, ChronoUnit.DAYS.between(job.getCreatedAt(), LocalDateTime.now()));
-                if (days <= 7) {
-                    score += 5;
-                    reasons.add("近期发布岗位");
-                    reasonWeights.add(new ReasonWeightResponse("近期发布岗位", 5));
-                } else if (days <= 30) {
-                    score += 2;
-                    reasonWeights.add(new ReasonWeightResponse("近期发布岗位", 2));
-                }
-            }
-
-            int exposureBonus = behaviorBonus(studentId, job.getJobId(), JobBehaviorType.EXPOSURE, 2);
-            if (exposureBonus > 0) {
-                score += exposureBonus;
-                reasons.add("你近期多次看到该岗位");
-                reasonWeights.add(new ReasonWeightResponse("你近期多次看到该岗位", exposureBonus));
-            }
-            int clickBonus = behaviorBonus(studentId, job.getJobId(), JobBehaviorType.CLICK, 8);
-            if (clickBonus > 0) {
-                score += clickBonus;
-                reasons.add("你曾点击该岗位");
-                reasonWeights.add(new ReasonWeightResponse("你曾点击该岗位", clickBonus));
-            }
-            int deliverBonus = behaviorBonus(studentId, job.getJobId(), JobBehaviorType.DELIVER, 12);
-            if (deliverBonus > 0) {
-                score += deliverBonus;
-                reasons.add("你曾投递该岗位");
-                reasonWeights.add(new ReasonWeightResponse("你曾投递该岗位", deliverBonus));
-            }
-
-            score = Math.min(score, 100);
-            recs.add(new RecommendJobResponse(score, reasons, reasonWeights, JobPostResponse.from(job, unit)));
-        }
-
-        recs.sort((a, b) -> Integer.compare(b.score(), a.score()));
-        if (recs.size() > safeLimit) {
-            return recs.subList(0, safeLimit);
-        }
-        return recs;
+        recommendationEngineService.rebuildStudentSnapshots(principal.getPerson().getPersonId());
     }
 
     @PostMapping("/recommendations/exposures")
@@ -414,6 +308,7 @@ public class JobController {
     ) {
         Integer studentId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.RECOMMENDATION, AclPermission.READ, "无权限记录推荐曝光");
         accessGuardService.requireStudentRole(style, "仅学生可记录推荐曝光");
 
         Set<Integer> dedup = new HashSet<>();
@@ -439,6 +334,7 @@ public class JobController {
     ) {
         Integer studentId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.RECOMMENDATION, AclPermission.READ, "无权限记录岗位行为");
         accessGuardService.requireStudentRole(style, "仅学生可记录岗位行为");
 
         if (!JobBehaviorType.isValid(req.behaviorType())) {
@@ -455,12 +351,14 @@ public class JobController {
                 hasText(req.source()) ? req.source() : "RECOMMEND",
                 req.sourceRank()
         );
+        recommendationEngineService.invalidateStudent(studentId);
     }
 
     @GetMapping("/recommendations/report")
     public RecommendationReportResponse recommendationReport(@AuthenticationPrincipal PersonPrincipal principal) {
         Integer studentId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.RECOMMENDATION, AclPermission.READ, "无权限查看推荐报表");
         accessGuardService.requireStudentRole(style, "仅学生可查看推荐报表");
 
         long exposures = jobBehaviorService.count(new LambdaQueryWrapper<JobBehavior>()

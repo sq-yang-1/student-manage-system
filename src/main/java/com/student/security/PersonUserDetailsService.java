@@ -12,9 +12,11 @@ import org.springframework.stereotype.Service;
 public class PersonUserDetailsService implements UserDetailsService {
 
     private final PersonService personService;
+    private final PersonPrincipalFactory principalFactory;
 
-    public PersonUserDetailsService(PersonService personService) {
+    public PersonUserDetailsService(PersonService personService, PersonPrincipalFactory principalFactory) {
         this.personService = personService;
+        this.principalFactory = principalFactory;
     }
 
     @Override
@@ -25,7 +27,6 @@ public class PersonUserDetailsService implements UserDetailsService {
         if (person == null) {
             throw new UsernameNotFoundException("用户不存在");
         }
-        return new PersonPrincipal(person);
+        return principalFactory.create(person, person.getStyle());
     }
 }
-

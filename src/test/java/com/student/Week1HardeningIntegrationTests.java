@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -56,6 +57,10 @@ class Week1HardeningIntegrationTests {
     @MockBean
     private JobBehaviorService jobBehaviorService;
     @MockBean
+    private RecommendationEngineService recommendationEngineService;
+    @MockBean
+    private InternshipLogService internshipLogService;
+    @MockBean
     private OperationAuditService operationAuditService;
     @MockBean
     private ResumeDeliveryStatusHistoryService historyService;
@@ -69,10 +74,14 @@ class Week1HardeningIntegrationTests {
     private AccountService accountService;
     @MockBean
     private StudentService studentService;
+    @MockBean
+    private CaptchaService captchaService;
+    @MockBean
+    private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void setUp() {
-        reset(accessGuardService, messageService, personService, resumeDeliveryService, filesService, unitService, jobPostService, getJobInfoService, jobBehaviorService, operationAuditService, historyService, interviewService, notificationService);
+        reset(accessGuardService, messageService, personService, resumeDeliveryService, filesService, unitService, jobPostService, getJobInfoService, jobBehaviorService, recommendationEngineService, internshipLogService, operationAuditService, historyService, interviewService, notificationService, captchaService, passwordEncoder);
     }
 
     @Test
@@ -93,6 +102,72 @@ class Week1HardeningIntegrationTests {
                 .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
                 .andExpect(jsonPath("$.message").exists())
                 .andExpect(jsonPath("$.traceId", not(isEmptyOrNullString())));
+    }
+
+    @Test
+    void captcha_endpoint_returns_image_data() throws Exception {
+        when(captchaService.generateChallenge()).thenReturn(
+                new CaptchaService.CaptchaChallenge("cid-1", "data:image/svg+xml;base64,abc", 300)
+        );
+
+        mockMvc.perform(get("/api/v1/auth/captcha"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.captchaId").value("cid-1"))
+                .andExpect(jsonPath("$.imageData").value("data:image/svg+xml;base64,abc"))
+                .andExpect(jsonPath("$.expiresInSeconds").value(300));
+    }
+
+    @Test
+    void forgot_password_success_updates_password() throws Exception {
+        Person p = new Person();
+        p.setPersonId(101);
+        p.setName("alice");
+        p.setMail("alice@example.com");
+        p.setPassword("old");
+        when(personService.getOne(any())).thenReturn(p);
+        when(passwordEncoder.encode("newpass123")).thenReturn("encoded");
+        when(personService.updateById(any(Person.class))).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username":"alice",
+                                  "mail":"alice@example.com",
+                                  "newPassword":"newpass123",
+                                  "captchaId":"cid-1",
+                                  "captchaCode":"ABCDE"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("密码已重置，请使用新密码登录"));
+
+        verify(captchaService).verifyOrThrow("cid-1", "ABCDE");
+        verify(passwordEncoder).encode("newpass123");
+        ArgumentCaptor<Person> captor = ArgumentCaptor.forClass(Person.class);
+        verify(personService).updateById(captor.capture());
+        org.junit.jupiter.api.Assertions.assertEquals("encoded", captor.getValue().getPassword());
+    }
+
+    @Test
+    void forgot_password_rejects_bad_captcha() throws Exception {
+        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "验证码错误"))
+                .when(captchaService).verifyOrThrow("bad", "wrong");
+
+        mockMvc.perform(post("/api/v1/auth/forgot-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "username":"alice",
+                                  "mail":"alice@example.com",
+                                  "newPassword":"newpass123",
+                                  "captchaId":"bad",
+                                  "captchaCode":"wrong"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("验证码错误"));
     }
 
     @Test
@@ -870,11 +945,18 @@ class Week1HardeningIntegrationTests {
 
     @Test
     void job_recommendations_limit_is_clamped() throws Exception {
-        when(getJobInfoService.getOne(any())).thenReturn(null);
-        when(resumeDeliveryService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of());
-        when(messageService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of());
-        when(jobPostService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(job(1, 10)));
-        when(unitService.getById(10)).thenReturn(unit(10, 300));
+        when(recommendationEngineService.recommendForStudent(eq(101), eq(50))).thenReturn(List.of(
+                new RecommendationEngineService.RecommendationResult(
+                        job(1, 10),
+                        unit(10, 300),
+                        80,
+                        60,
+                        72,
+                        12,
+                        84,
+                        List.of(new RecommendationEngineService.WeightedReason("离线向量匹配", 20))
+                )
+        ));
 
         mockMvc.perform(get("/api/v1/jobs/recommendations")
                         .param("limit", "999")
@@ -907,6 +989,90 @@ class Week1HardeningIntegrationTests {
                 .andExpect(jsonPath("$.exposures").value(10))
                 .andExpect(jsonPath("$.clicks").value(3))
                 .andExpect(jsonPath("$.delivers").value(1));
+    }
+
+    @Test
+    void internship_log_create_student_only() throws Exception {
+        mockMvc.perform(post("/api/v1/internship-logs")
+                        .with(auth(300, PersonStyle.COMPANY))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "unitId":10,
+                                  "logDate":"2026-03-20",
+                                  "title":"日报",
+                                  "content":"完成接口联调",
+                                  "workHours":8
+                                }
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void internship_log_create_success() throws Exception {
+        Person student = new Person();
+        student.setPersonId(101);
+        student.setName("stu101");
+        when(personService.getById(101)).thenReturn(student);
+        Unit relatedUnit = unit(10, 300);
+        when(accessGuardService.requireUnit(eq(10), any())).thenReturn(relatedUnit);
+        when(unitService.getById(10)).thenReturn(relatedUnit);
+        when(resumeDeliveryService.count(any())).thenReturn(1L);
+        doAnswer(invocation -> {
+            InternshipLog log = invocation.getArgument(0);
+            log.setLogId(1);
+            return true;
+        }).when(internshipLogService).save(any(InternshipLog.class));
+
+        mockMvc.perform(post("/api/v1/internship-logs")
+                        .with(auth(101, PersonStyle.STUDENT))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "unitId":10,
+                                  "logDate":"2026-03-20",
+                                  "title":"第一周总结",
+                                  "content":"完成环境熟悉与接口联调",
+                                  "workHours":8
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.logId").value(1))
+                .andExpect(jsonPath("$.studentId").value(101))
+                .andExpect(jsonPath("$.unitId").value(10))
+                .andExpect(jsonPath("$.title").value("第一周总结"));
+    }
+
+    @Test
+    void internship_log_list_company_sees_owned_unit_logs() throws Exception {
+        Unit owned = unit(10, 300);
+        when(accessGuardService.requireOwnedUnit(eq(300), any())).thenReturn(owned);
+
+        InternshipLog log = new InternshipLog();
+        log.setLogId(5);
+        log.setStudentId(101);
+        log.setUnitId(10);
+        log.setLogDate(java.time.LocalDate.of(2026, 3, 20));
+        log.setTitle("阶段进展");
+        log.setContent("完成基础模块联调");
+        log.setWorkHours(8);
+        log.setCreatedAt(LocalDateTime.now());
+        log.setUpdatedAt(LocalDateTime.now());
+        when(internshipLogService.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(log));
+
+        Person student = new Person();
+        student.setPersonId(101);
+        student.setName("stu101");
+        when(personService.getById(101)).thenReturn(student);
+        when(unitService.getById(10)).thenReturn(owned);
+
+        mockMvc.perform(get("/api/v1/internship-logs")
+                        .with(auth(300, PersonStyle.COMPANY)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].logId").value(5))
+                .andExpect(jsonPath("$[0].unitId").value(10))
+                .andExpect(jsonPath("$[0].studentName").value("stu101"));
     }
 
     private Unit unit(Integer unitId, Integer ownerPersonId) {

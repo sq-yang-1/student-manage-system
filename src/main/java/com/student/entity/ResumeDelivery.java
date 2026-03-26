@@ -28,7 +28,7 @@ public class ResumeDelivery {
     private String note;
 
     /**
-     * 0=投递中,1=已查看,2=面试中,3=已录用,4=已淘汰
+     * 0=投递中,1=已查看,2=面试中,3=已录用,4=已淘汰,5=已撤回
      */
     @TableField("Status")
     private Integer status;

@@ -3,7 +3,7 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 ALTER TABLE `ResumeDelivery`
-    MODIFY COLUMN `Status` INT NOT NULL DEFAULT 0 COMMENT '0投递中,1已查看,2面试中,3已录用,4已淘汰';
+    MODIFY COLUMN `Status` INT NOT NULL DEFAULT 0 COMMENT '0投递中,1已查看,2面试中,3已录用,4已淘汰,5已撤回';
 
 CREATE TABLE IF NOT EXISTS `ResumeDeliveryStatusHistory` (
     `HistoryID` INT NOT NULL AUTO_INCREMENT,

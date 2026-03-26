@@ -19,7 +19,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/students")
-@PreAuthorize("hasAnyRole('ADMIN','COMPANY')")
+@PreAuthorize("hasAnyRole('ADMIN','COMPANY','TEACHER')")
 public class StudentController {
 
     @Resource
@@ -62,7 +62,7 @@ public class StudentController {
             @RequestParam(value = "size", required = false, defaultValue = "20") Integer size,
             HttpServletResponse response
     ) {
-        // 获取所有学生用户（style=1表示普通用户/学生）
+        // 获取所有学生用户（style=1表示学生）
         List<Person> all = personService.listByStyle(PersonStyle.STUDENT).stream()
                 .sorted(Comparator.comparing(Person::getPersonId, Comparator.nullsLast(Integer::compareTo)).reversed())
                 .toList();

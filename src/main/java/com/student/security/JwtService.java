@@ -38,7 +38,8 @@ public class JwtService {
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(exp))
                 .claim("personId", principal.getPerson().getPersonId())
-                .claim("style", principal.getPerson().getStyle())
+                .claim("style", principal.getActiveRole())
+                .claim("roles", principal.getAssignedRoles())
                 .signWith(key)
                 .compact();
     }
@@ -51,4 +52,3 @@ public class JwtService {
                 .getPayload();
     }
 }
-

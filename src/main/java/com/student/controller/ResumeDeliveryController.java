@@ -2,6 +2,8 @@ package com.student.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.student.entity.*;
+import com.student.security.AclPermission;
+import com.student.security.AclTarget;
 import com.student.security.PersonPrincipal;
 import com.student.service.*;
 import jakarta.servlet.http.HttpServletResponse;
@@ -39,6 +41,9 @@ public class ResumeDeliveryController {
     private final OperationAuditService operationAuditService;
     private final JobPostService jobPostService;
     private final JobBehaviorService jobBehaviorService;
+    private final RecommendationEngineService recommendationEngineService;
+    private final NotificationFacadeService notificationFacadeService;
+    private final AclService aclService;
 
     @Value("${app.files.upload-dir:uploads}")
     private String uploadDir;
@@ -52,7 +57,10 @@ public class ResumeDeliveryController {
             NotificationService notificationService,
             OperationAuditService operationAuditService,
             JobPostService jobPostService,
-            JobBehaviorService jobBehaviorService
+            JobBehaviorService jobBehaviorService,
+            RecommendationEngineService recommendationEngineService,
+            NotificationFacadeService notificationFacadeService,
+            AclService aclService
     ) {
         this.resumeDeliveryService = resumeDeliveryService;
         this.filesService = filesService;
@@ -63,6 +71,9 @@ public class ResumeDeliveryController {
         this.operationAuditService = operationAuditService;
         this.jobPostService = jobPostService;
         this.jobBehaviorService = jobBehaviorService;
+        this.recommendationEngineService = recommendationEngineService;
+        this.notificationFacadeService = notificationFacadeService;
+        this.aclService = aclService;
     }
 
     public record CreateDeliveryRequest(
@@ -145,6 +156,7 @@ public class ResumeDeliveryController {
     ) {
         Integer studentId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.CREATE, "无权限投递简历");
         accessGuardService.requireStudentRole(style, "仅学生可投递简历");
         accessGuardService.requireUnit(unitId, "企业不存在");
 
@@ -175,6 +187,7 @@ public class ResumeDeliveryController {
         resumeDeliveryService.save(delivery);
         appendStatusHistory(delivery, null, ResumeDeliveryStatus.DELIVERING, studentId, style, "学生发起投递");
         appendDeliverBehavior(studentId, unitId, req.jobId());
+        recommendationEngineService.invalidateStudent(studentId);
 
         Person student = personService.getById(studentId);
         return DeliveryResponse.from(delivery, resumeFile, student);
@@ -184,6 +197,7 @@ public class ResumeDeliveryController {
     public List<DeliveryResponse> myDeliveries(@AuthenticationPrincipal PersonPrincipal principal) {
         Integer studentId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.READ, "无权限查看投递记录");
         accessGuardService.requireStudentRole(style, "仅学生可查看我的投递");
 
         Person student = personService.getById(studentId);
@@ -198,6 +212,57 @@ public class ResumeDeliveryController {
                 .toList();
     }
 
+    @PatchMapping("/deliveries/{deliveryId}/withdraw")
+    public DeliveryResponse withdraw(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @PathVariable("deliveryId") Integer deliveryId
+    ) {
+        ResumeDelivery delivery = requireDelivery(deliveryId);
+        Integer studentId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.UPDATE, "无权限撤回投递记录");
+        accessGuardService.requireStudentRole(style, "仅学生可撤回应聘申请");
+        if (!studentId.equals(delivery.getStudentId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅可撤回自己的投递记录");
+        }
+        if (!isStudentMutableStatus(delivery.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前投递状态已锁定，无法撤回");
+        }
+
+        Integer fromStatus = delivery.getStatus();
+        delivery.setStatus(ResumeDeliveryStatus.WITHDRAWN);
+        delivery.setUpdatedAt(LocalDateTime.now());
+        resumeDeliveryService.updateById(delivery);
+        appendStatusHistory(delivery, fromStatus, ResumeDeliveryStatus.WITHDRAWN, studentId, style, "学生撤回投递");
+        recommendationEngineService.invalidateStudent(studentId);
+
+        Files f = filesService.getById(delivery.getFileId());
+        Person p = personService.getById(delivery.getStudentId());
+        return DeliveryResponse.from(delivery, f, p);
+    }
+
+    @DeleteMapping("/deliveries/{deliveryId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDelivery(
+            @AuthenticationPrincipal PersonPrincipal principal,
+            @PathVariable("deliveryId") Integer deliveryId
+    ) {
+        ResumeDelivery delivery = requireDelivery(deliveryId);
+        Integer studentId = principal.getPerson().getPersonId();
+        Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.DELETE, "无权限删除投递记录");
+        accessGuardService.requireStudentRole(style, "仅学生可删除投递记录");
+        if (!studentId.equals(delivery.getStudentId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅可删除自己的投递记录");
+        }
+        if (!isStudentDeletableStatus(delivery.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "当前投递记录不可删除，请先撤回或等待流程结束");
+        }
+        resumeDeliveryService.removeById(deliveryId);
+        operationAuditService.record(studentId, style, "DELETE_DELIVERY", "ResumeDelivery", deliveryId, "学生删除投递记录");
+        recommendationEngineService.invalidateStudent(studentId);
+    }
+
     @PatchMapping("/deliveries/{deliveryId}/status")
     public DeliveryResponse updateStatus(
             @AuthenticationPrincipal PersonPrincipal principal,
@@ -209,6 +274,7 @@ public class ResumeDeliveryController {
 
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.UPDATE, "无权限更新投递状态");
         accessGuardService.requireAdminOrUnitOwner(style, personId, unit, "仅管理员或企业所属账号可更新投递状态");
 
         if (!ResumeDeliveryStatus.isValid(req.status())) {
@@ -257,6 +323,7 @@ public class ResumeDeliveryController {
 
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.READ, "无权限查看投递状态历史");
         accessGuardService.requireDeliveryAccess(style, personId, delivery, unit, "无权限查看该投递状态历史");
 
         return historyService.list(new LambdaQueryWrapper<ResumeDeliveryStatusHistory>()
@@ -281,6 +348,7 @@ public class ResumeDeliveryController {
 
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.READ, "无权限查看投递记录");
         accessGuardService.requireAdminOrUnitOwner(style, personId, unit, "仅管理员或企业所属账号可查看投递记录");
 
         LambdaQueryWrapper<ResumeDelivery> wrapper = new LambdaQueryWrapper<ResumeDelivery>()
@@ -321,6 +389,7 @@ public class ResumeDeliveryController {
 
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.READ, "无权限下载投递简历");
         accessGuardService.requireDeliveryAccess(style, personId, delivery, unit, "无权限下载该简历");
 
         Files record = filesService.getOne(new LambdaQueryWrapper<Files>()
@@ -371,6 +440,7 @@ public class ResumeDeliveryController {
 
         Integer personId = principal.getPerson().getPersonId();
         Integer style = principal.getPerson().getStyle();
+        aclService.requirePermission(principal, AclTarget.DELIVERY, AclPermission.READ, "无权限查看投递简历");
         accessGuardService.requireDeliveryAccess(style, personId, delivery, unit, "无权限查看该简历");
 
         Files record = filesService.getOne(new LambdaQueryWrapper<Files>()
@@ -452,12 +522,16 @@ public class ResumeDeliveryController {
         }
         return switch (fromStatus) {
             case ResumeDeliveryStatus.DELIVERING ->
-                    toStatus == ResumeDeliveryStatus.VIEWED || toStatus == ResumeDeliveryStatus.REJECTED;
+                    toStatus == ResumeDeliveryStatus.VIEWED
+                            || toStatus == ResumeDeliveryStatus.REJECTED
+                            || toStatus == ResumeDeliveryStatus.WITHDRAWN;
             case ResumeDeliveryStatus.VIEWED ->
-                    toStatus == ResumeDeliveryStatus.INTERVIEWING || toStatus == ResumeDeliveryStatus.REJECTED;
+                    toStatus == ResumeDeliveryStatus.INTERVIEWING
+                            || toStatus == ResumeDeliveryStatus.REJECTED
+                            || toStatus == ResumeDeliveryStatus.WITHDRAWN;
             case ResumeDeliveryStatus.INTERVIEWING ->
                     toStatus == ResumeDeliveryStatus.HIRED || toStatus == ResumeDeliveryStatus.REJECTED;
-            case ResumeDeliveryStatus.HIRED, ResumeDeliveryStatus.REJECTED -> false;
+            case ResumeDeliveryStatus.HIRED, ResumeDeliveryStatus.REJECTED, ResumeDeliveryStatus.WITHDRAWN -> false;
             default -> false;
         };
     }
@@ -482,7 +556,7 @@ public class ResumeDeliveryController {
         n.setRefType(refType);
         n.setRefId(refId);
         n.setCreatedAt(LocalDateTime.now());
-        notificationService.save(n);
+        notificationFacadeService.saveNotification(n);
     }
 
     private void appendDeliverBehavior(Integer studentId, Integer unitId, Integer jobId) {
@@ -500,6 +574,20 @@ public class ResumeDeliveryController {
             }
         }
         jobBehaviorService.save(behavior);
+    }
+
+    private boolean isStudentMutableStatus(Integer status) {
+        return status != null
+                && status != ResumeDeliveryStatus.INTERVIEWING
+                && status != ResumeDeliveryStatus.HIRED
+                && status != ResumeDeliveryStatus.WITHDRAWN;
+    }
+
+    private boolean isStudentDeletableStatus(Integer status) {
+        return status != null
+                && (status == ResumeDeliveryStatus.DELIVERING
+                || status == ResumeDeliveryStatus.REJECTED
+                || status == ResumeDeliveryStatus.WITHDRAWN);
     }
 
     private <T> List<T> paginate(List<T> source, Integer page, Integer size) {
