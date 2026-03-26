@@ -514,6 +514,9 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 START TRANSACTION;
 
+-- 默认管理员账号
+-- 用户名：admin
+-- 明文密码：Admin@123456
 INSERT INTO `Person` (`Name`, `Password`, `Mail`, `Style`)
 VALUES ('admin', '$2a$10$lE4TIcSAI/hQp./POxxMQ.keMc9caLaXvUTZhPjmrCpKIdZQQ2OPe', 'admin@example.com', 2);
 
