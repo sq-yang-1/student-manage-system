@@ -18,7 +18,7 @@ createApp({
       loading: false,
       error: '',
       currentUser: {
-        name: '',
+        username: '',
         style: '',
         roles: []
       },
@@ -62,7 +62,7 @@ createApp({
   },
   mounted() {
     if (!ensureAuthed()) return;
-    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.username = localStorage.getItem('username') || localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
     this.currentUser.roles = getRoles();
     this.loadProfile();
@@ -160,7 +160,7 @@ createApp({
         }
         const data = await resp.json();
         saveAuth(data);
-        this.currentUser.name = data.name || this.currentUser.name;
+        this.currentUser.username = data.username || data.name || this.currentUser.username;
         this.currentUser.style = String(data.style ?? '');
         this.currentUser.roles = Array.isArray(data.roles) ? data.roles : [];
         this.roleOk = '当前激活角色已切换为：' + this.roleName(data.style);

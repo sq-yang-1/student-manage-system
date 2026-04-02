@@ -10,7 +10,7 @@ createApp({
       loading: false,
       error: '',
       currentUser: {
-        name: '',
+        username: '',
         style: ''
       },
       units: [],
@@ -32,7 +32,7 @@ createApp({
   },
   mounted() {
     if (!ensureAuthed()) return;
-    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.username = localStorage.getItem('username') || localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
     if (Number(this.currentUser.style) === 2) {
       this.loadUnits();

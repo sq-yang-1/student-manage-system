@@ -99,7 +99,7 @@ public class ResumeDeliveryController {
             return new DeliveryResponse(
                     d.getDeliveryId(),
                     d.getStudentId(),
-                    p == null ? null : p.getName(),
+                    p == null ? null : p.getUsername(),
                     d.getUnitId(),
                     d.getFileId(),
                     f == null ? null : f.getFileName(),
@@ -139,7 +139,7 @@ public class ResumeDeliveryController {
                     history.getToStatus(),
                     ResumeDeliveryStatus.labelOf(history.getToStatus()),
                     history.getOperatorPersonId(),
-                    operator == null ? null : operator.getName(),
+                    operator == null ? null : operator.getUsername(),
                     history.getOperatorStyle(),
                     history.getRemark(),
                     history.getCreatedAt()

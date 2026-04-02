@@ -245,7 +245,7 @@ public class ResumeController {
         rows.add(List.of("字段", "值"));
         rows.add(List.of("导出时间", String.valueOf(LocalDateTime.now())));
         rows.add(List.of("用户ID", safe(personId)));
-        rows.add(List.of("用户名", safe(person == null ? null : person.getName())));
+        rows.add(List.of("用户名", safe(person == null ? null : person.getUsername())));
         rows.add(List.of("邮箱", safe(person == null ? null : person.getMail())));
         rows.add(List.of("姓名", safe(pick(info == null ? null : info.getName(), stuInfo == null ? null : stuInfo.getName()))));
         rows.add(List.of("性别", safe(pick(info == null ? null : info.getSex(), stuInfo == null ? null : stuInfo.getSex()))));

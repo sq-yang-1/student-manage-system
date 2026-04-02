@@ -178,7 +178,7 @@ public class MessageController {
             Integer sid = entry.getKey();
             StudentUnitMessage last = entry.getValue();
             Person student = personService.getById(sid);
-            String studentName = student == null ? null : student.getName();
+            String studentName = student == null ? null : student.getUsername();
             res.add(new ConversationResponse(
                     sid,
                     studentName,

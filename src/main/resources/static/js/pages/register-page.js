@@ -55,12 +55,12 @@ createApp({
       loading: false,
       error: '',
       currentUser: {
-        name: '',
+        username: '',
         style: ''
       },
       users: [],
       registerForm: {
-        name: '',
+        username: '',
         password: '',
         mail: '',
         style: 1,
@@ -94,7 +94,7 @@ createApp({
   },
   mounted() {
     if (!ensureAuthed()) return;
-    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.username = localStorage.getItem('username') || localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
 
     const personId = new URLSearchParams(window.location.search || '').get('personId');
@@ -238,7 +238,7 @@ createApp({
     },
     startEdit(user) {
       this.editForm.personId = user.personId;
-      this.registerForm.name = user.name || '';
+      this.registerForm.username = user.username || '';
       this.registerForm.password = '';
       this.registerForm.mail = user.mail || '';
       this.registerForm.style = Number(user.style || 1);
@@ -251,7 +251,7 @@ createApp({
     },
     cancelEdit() {
       this.editForm.personId = null;
-      this.registerForm.name = '';
+      this.registerForm.username = '';
       this.registerForm.password = '';
       this.registerForm.mail = '';
       this.registerForm.style = 1;
@@ -273,7 +273,7 @@ createApp({
       this.registerOk = '';
       try {
         const resp = await apiCreateUser({
-          name: this.registerForm.name,
+          username: this.registerForm.username,
           password: this.registerForm.password,
           mail: this.registerForm.mail || null,
           style: this.registerForm.style,
@@ -289,9 +289,9 @@ createApp({
         }
 
         const created = await resp.json();
-        this.registerOk = '创建成功：' + created.name + '（ID=' + created.personId + '）';
+        this.registerOk = '创建成功：' + created.username + '（ID=' + created.personId + '）';
         this.cancelEdit();
-        this.registerOk = '创建成功：' + created.name + '（ID=' + created.personId + '）';
+        this.registerOk = '创建成功：' + created.username + '（ID=' + created.personId + '）';
         await this.loadUsers();
       } catch (e) {
         this.error = e.message || '未知错误';
@@ -306,7 +306,7 @@ createApp({
       this.registerOk = '';
       try {
         const resp = await apiUpdateUser(this.editForm.personId, {
-          name: this.registerForm.name,
+          username: this.registerForm.username,
           password: this.registerForm.password || null,
           mail: this.registerForm.mail || null,
           style: this.registerForm.style,
@@ -323,7 +323,7 @@ createApp({
 
         const updated = await resp.json();
         this.cancelEdit();
-        this.registerOk = '更新成功：' + updated.name + '（ID=' + updated.personId + '）';
+        this.registerOk = '更新成功：' + updated.username + '（ID=' + updated.personId + '）';
         await this.loadUsers();
       } catch (e) {
         this.error = e.message || '未知错误';
@@ -333,7 +333,7 @@ createApp({
     },
     async deleteUser(user) {
       if (!ensureAuthed() || !this.canManageUsers()) return;
-      if (!confirm(`确认删除用户 ${user.name}（ID=${user.personId}）吗？此操作不可恢复。`)) return;
+      if (!confirm(`确认删除用户 ${user.username}（ID=${user.personId}）吗？此操作不可恢复。`)) return;
       this.loading = true;
       this.error = '';
       try {
@@ -465,7 +465,7 @@ createApp({
     applyAclData(data) {
       this.aclUser = {
         personId: data?.personId,
-        name: data?.username || '',
+        username: data?.username || '',
         style: data?.style,
         activeRole: data?.activeRole,
         roles: Array.isArray(data?.roles) ? data.roles : []

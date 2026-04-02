@@ -22,7 +22,7 @@ public class PersonPrincipalFactory {
 
         Person view = new Person();
         view.setPersonId(source.getPersonId());
-        view.setName(source.getName());
+        view.setUsername(source.getUsername());
         view.setPassword(source.getPassword());
         view.setMail(source.getMail());
         view.setStyle(activeRole);

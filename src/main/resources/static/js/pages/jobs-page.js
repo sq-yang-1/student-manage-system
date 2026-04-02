@@ -16,13 +16,35 @@ import {
 
 const { createApp } = window.Vue;
 
+function currentLocalDateTimeInput() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
+function createEmptyJobForm() {
+  return {
+    unitId: null,
+    title: '',
+    jobType: '',
+    city: '',
+    education: '',
+    salaryMin: null,
+    salaryMax: null,
+    description: '',
+    status: 1,
+    validFrom: currentLocalDateTimeInput(),
+    validUntil: ''
+  };
+}
+
 createApp({
   data() {
     return {
       loading: false,
       error: '',
       currentUser: {
-        name: '',
+        username: '',
         style: ''
       },
       prefForm: {
@@ -43,23 +65,13 @@ createApp({
       jobSize: 20,
       jobTotal: 0,
       jobHasNext: false,
-      jobForm: {
-        unitId: null,
-        title: '',
-        jobType: '',
-        city: '',
-        education: '',
-        salaryMin: null,
-        salaryMax: null,
-        description: '',
-        status: 1
-      },
+      jobForm: createEmptyJobForm(),
       jobOk: ''
     };
   },
   mounted() {
     if (!ensureAuthed()) return;
-    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.username = localStorage.getItem('username') || localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
     this.loadPage();
   },
@@ -82,6 +94,45 @@ createApp({
       if (min == null && max == null) return '-';
       if (min != null && max != null) return `${min}-${max}`;
       return min != null ? `>=${min}` : `<=${max}`;
+    },
+    formatDateTimeText(value) {
+      if (!value) return '-';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return String(value).replace('T', ' ');
+      }
+      const pad = (num) => String(num).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    },
+    validRangeText(job) {
+      const fromText = this.formatDateTimeText(job?.validFrom);
+      const untilText = this.formatDateTimeText(job?.validUntil);
+      if (!job?.validFrom && !job?.validUntil) return '长期有效';
+      if (!job?.validFrom) return `截至 ${untilText}`;
+      if (!job?.validUntil) return `${fromText} 起`;
+      return `${fromText} - ${untilText}`;
+    },
+    normalizeDateTimeInput(value) {
+      if (!value) return null;
+      return String(value).length === 16 ? `${value}:00` : String(value);
+    },
+    validateJobForm() {
+      const now = new Date();
+      const validFrom = this.jobForm.validFrom ? new Date(this.normalizeDateTimeInput(this.jobForm.validFrom)) : new Date();
+      const validUntil = this.jobForm.validUntil ? new Date(this.normalizeDateTimeInput(this.jobForm.validUntil)) : null;
+      if (Number.isNaN(validFrom.getTime())) {
+        return '岗位生效时间格式不正确';
+      }
+      if (validUntil && Number.isNaN(validUntil.getTime())) {
+        return '岗位结束时间格式不正确';
+      }
+      if (validUntil && validUntil <= validFrom) {
+        return '岗位有效期结束时间必须晚于开始时间';
+      }
+      if (Number(this.jobForm.status) === 1 && validUntil && validUntil <= now) {
+        return '招聘中岗位的有效期结束时间必须晚于当前时间';
+      }
+      return '';
     },
     async loadPage() {
       const style = Number(this.currentUser.style);
@@ -263,6 +314,12 @@ createApp({
     },
     async createJob() {
       if (!ensureAuthed()) return;
+      const validationMessage = this.validateJobForm();
+      if (validationMessage) {
+        this.error = validationMessage;
+        this.jobOk = '';
+        return;
+      }
       this.loading = true;
       this.error = '';
       this.jobOk = '';
@@ -276,7 +333,9 @@ createApp({
           salaryMin: this.jobForm.salaryMin,
           salaryMax: this.jobForm.salaryMax,
           description: this.jobForm.description,
-          status: this.jobForm.status
+          status: this.jobForm.status,
+          validFrom: this.normalizeDateTimeInput(this.jobForm.validFrom),
+          validUntil: this.normalizeDateTimeInput(this.jobForm.validUntil)
         };
 
         const resp = await apiCreateJob(payload, getAuthHeader());
@@ -287,14 +346,7 @@ createApp({
         }
         const data = await resp.json();
         this.jobOk = '发布成功：' + data.title + '（ID=' + data.jobId + '）';
-        this.jobForm.title = '';
-        this.jobForm.jobType = '';
-        this.jobForm.city = '';
-        this.jobForm.education = '';
-        this.jobForm.salaryMin = null;
-        this.jobForm.salaryMax = null;
-        this.jobForm.description = '';
-        this.jobForm.status = 1;
+        this.jobForm = createEmptyJobForm();
         await this.loadMyJobs();
       } catch (e) {
         this.error = e.message || '未知错误';

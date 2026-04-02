@@ -70,7 +70,7 @@ public class InterviewController {
                     i.getDeliveryId(),
                     i.getUnitId(),
                     i.getStudentId(),
-                    student == null ? null : student.getName(),
+                    student == null ? null : student.getUsername(),
                     i.getInterviewTime(),
                     i.getLocation(),
                     i.getNote(),

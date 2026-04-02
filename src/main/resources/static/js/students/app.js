@@ -27,7 +27,7 @@ createApp({
     return createStudentsState();
   },
   mounted() {
-    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.username = localStorage.getItem('username') || localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
     this.loadStudents();
   },
@@ -275,7 +275,7 @@ createApp({
       this.registerOk = '';
       try {
         const resp = await apiCreateUser({
-          name: this.registerForm.name,
+          username: this.registerForm.username,
           password: this.registerForm.password,
           mail: this.registerForm.mail || null,
           style: this.registerForm.style
@@ -290,7 +290,7 @@ createApp({
         }
 
         const created = await resp.json();
-        this.registerOk = created.name + '（ID=' + created.personId + '）';
+        this.registerOk = created.username + '（ID=' + created.personId + '）';
         this.registerForm.password = '';
         await this.loadUsers();
       } catch (e) {
@@ -301,7 +301,7 @@ createApp({
     },
     async deleteUser(u) {
       if (!this.ensureAuthed()) return;
-      if (!confirm(`确认删除用户 ${u.name}（ID=${u.personId}）吗？此操作不可恢复。`)) return;
+      if (!confirm(`确认删除用户 ${u.username}（ID=${u.personId}）吗？此操作不可恢复。`)) return;
       this.loading = true;
       this.error = '';
       try {

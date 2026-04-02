@@ -25,8 +25,8 @@
 <div id="app" class="container" v-cloak>
   <div class="topbar">
     <div>
-      <h1>学生管理系统</h1>
-      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+      <h1>学生实习精准信息管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.username || '-' }}（{{ roleName(currentUser.style) }}）</div>
     </div>
     <div class="menu">
       <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>
@@ -178,6 +178,19 @@
             <option :value="0">已关闭</option>
           </select>
         </div>
+        <div class="grid-two">
+          <div>
+            <div class="field-label">生效时间</div>
+            <input v-model="jobForm.validFrom" type="datetime-local" class="control" />
+          </div>
+          <div>
+            <div class="field-label">结束时间</div>
+            <input v-model="jobForm.validUntil" type="datetime-local" class="control" />
+          </div>
+        </div>
+        <div class="small-list">
+          岗位有效期结束时间必须晚于开始时间；招聘中岗位如果填写结束时间，则必须晚于当前时间。
+        </div>
         <button @click="createJob" :disabled="loading || !jobForm.title" class="btn-center">发布岗位</button>
         <div v-if="jobOk" class="ok-text">{{ jobOk }}</div>
       </div>
@@ -196,6 +209,7 @@
           <th class="w-120">企业</th>
           <th class="w-100">城市</th>
           <th class="w-120">薪资</th>
+          <th class="w-220">有效期</th>
           <th class="w-90">状态</th>
           <th class="w-90">操作</th>
         </tr>
@@ -207,6 +221,7 @@
           <td>{{ j.unitName || '-' }}</td>
           <td>{{ j.city || '-' }}</td>
           <td>{{ salaryText(j.salaryMin, j.salaryMax) }}</td>
+          <td>{{ validRangeText(j) }}</td>
           <td>{{ Number(j.status) === 1 ? '招聘中' : '关闭' }}</td>
           <td><button @click="deleteJob(j)" :disabled="loading" class="danger-btn mini-btn">删除</button></td>
         </tr>

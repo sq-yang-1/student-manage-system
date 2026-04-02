@@ -23,7 +23,7 @@
         body {
             font-family: "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
             margin: 0;
-            padding: clamp(12px, 2.4vw, 24px);
+            padding: 0;
             background:
                 radial-gradient(1400px 900px at 0% -10%, #dfeaff 0%, transparent 62%),
                 linear-gradient(150deg, var(--bg-1) 0%, var(--bg-2) 100%);
@@ -32,15 +32,16 @@
         }
 
         .container {
-            max-width: 1160px;
-            margin: 0 auto;
+            max-width: none;
+            margin: 0;
             background: var(--surface);
             border: 1px solid rgba(15, 98, 254, 0.08);
-            border-radius: 16px;
-            box-shadow: 0 18px 44px rgba(15, 35, 52, 0.1);
+            border-radius: 0;
+            box-shadow: none;
             padding: 30px 30px 36px;
             overflow: hidden;
-            width: min(100%, 1160px);
+            width: 100%;
+            min-height: 100vh;
         }
 
         .topbar {
@@ -563,10 +564,6 @@
         .w-180 { width: 180px; }
 
         @media (max-width: 1080px) {
-            body {
-                padding: 16px;
-            }
-
             .container {
                 padding: 20px 16px 24px;
             }
@@ -587,10 +584,6 @@
         }
 
         @media (max-width: 960px) {
-            .container {
-                border-radius: 14px;
-            }
-
             .panel,
             .detail-card {
                 padding: 16px;

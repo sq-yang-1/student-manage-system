@@ -22,7 +22,7 @@ public class PersonUserDetailsService implements UserDetailsService {
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         Person person = personService.getOne(
-                new LambdaQueryWrapper<Person>().eq(Person::getName, username).last("LIMIT 1")
+                new LambdaQueryWrapper<Person>().eq(Person::getUsername, username).last("LIMIT 1")
         );
         if (person == null) {
             throw new UsernameNotFoundException("用户不存在");

@@ -268,7 +268,7 @@ public class InternshipScoreController {
         return new InternshipScoreResponse(
                 score.getScoreId(),
                 score.getStudentId(),
-                student == null ? null : student.getName(),
+                student == null ? null : student.getUsername(),
                 score.getUnitId(),
                 unit == null ? null : unit.getUnitName(),
                 score.getAttendanceScore(),
@@ -279,7 +279,7 @@ public class InternshipScoreController {
                 rank,
                 score.getComment(),
                 score.getEvaluatorPersonId(),
-                evaluator == null ? null : evaluator.getName(),
+                evaluator == null ? null : evaluator.getUsername(),
                 score.getEvaluatorStyle(),
                 score.getCreatedAt(),
                 score.getUpdatedAt()

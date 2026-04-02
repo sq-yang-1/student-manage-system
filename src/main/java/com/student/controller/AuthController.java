@@ -72,7 +72,7 @@ public class AuthController {
             String token,
             String tokenType,
             Integer personId,
-            String name,
+            String username,
             Integer style,
             java.util.List<Integer> roles
     ) {
@@ -254,12 +254,12 @@ public class AuthController {
     @Transactional
     public RegisterResponse register(@Valid @RequestBody RegisterRequest req) {
         captchaService.verifyOrThrow(req.captchaId(), req.captchaCode());
-        if (personService.existsByName(req.username())) {
+        if (personService.existsByUsername(req.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "用户名已存在");
         }
 
         Person p = new Person();
-        p.setName(req.username());
+        p.setUsername(req.username());
         p.setPassword(passwordEncoder.encode(req.password()));
         p.setMail(req.mail());
         p.setStyle(PersonStyle.STUDENT);
@@ -286,7 +286,7 @@ public class AuthController {
     @Transactional
     public CompanyRegisterResponse registerCompany(@Valid @RequestBody CompanyRegisterRequest req) {
         captchaService.verifyOrThrow(req.captchaId(), req.captchaCode());
-        if (personService.existsByName(req.username())) {
+        if (personService.existsByUsername(req.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "用户名已存在");
         }
         if (unitService.existsByUnitName(req.unitName())) {
@@ -294,7 +294,7 @@ public class AuthController {
         }
 
         Person p = new Person();
-        p.setName(req.username());
+        p.setUsername(req.username());
         p.setPassword(passwordEncoder.encode(req.password()));
         p.setMail(req.mail());
         p.setStyle(PersonStyle.COMPANY);
@@ -325,7 +325,7 @@ public class AuthController {
 
         Person person = personService.getOne(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Person>()
-                        .eq(Person::getName, req.username())
+                        .eq(Person::getUsername, req.username())
                         .last("LIMIT 1")
         );
         if (person == null || person.getMail() == null || !person.getMail().equalsIgnoreCase(req.mail().trim())) {
@@ -372,7 +372,7 @@ public class AuthController {
                 token,
                 "Bearer",
                 principal.getPerson().getPersonId(),
-                principal.getPerson().getName(),
+                principal.getPerson().getUsername(),
                 principal.getActiveRole(),
                 principal.getAssignedRoles()
         );

@@ -14,11 +14,11 @@ export function createStudentsState() {
     error: '',
     activeMenu: 'students',
     currentUser: {
-      name: '',
+      username: '',
       style: ''
     },
     registerForm: {
-      name: '',
+      username: '',
       password: '',
       mail: '',
       style: 1

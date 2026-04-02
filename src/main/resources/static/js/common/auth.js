@@ -12,7 +12,7 @@ export function saveAuth(data) {
   localStorage.setItem('token', data.token || '');
   localStorage.setItem('tokenType', data.tokenType || 'Bearer');
   localStorage.setItem('personId', String(data.personId ?? ''));
-  localStorage.setItem('name', data.name ?? '');
+  localStorage.setItem('username', data.username ?? data.name ?? '');
   localStorage.setItem('style', String(data.style ?? ''));
   localStorage.setItem('roles', JSON.stringify(Array.isArray(data.roles) ? data.roles : []));
 }
@@ -21,6 +21,7 @@ export function clearAuth() {
   localStorage.removeItem('token');
   localStorage.removeItem('tokenType');
   localStorage.removeItem('personId');
+  localStorage.removeItem('username');
   localStorage.removeItem('name');
   localStorage.removeItem('style');
   localStorage.removeItem('roles');

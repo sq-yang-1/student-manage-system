@@ -27,8 +27,8 @@
 <div id="app" class="container" v-cloak>
   <div class="topbar">
     <div>
-      <h1>学生管理系统</h1>
-      <div class="who">当前用户：{{ currentUser.name || '-' }}（{{ roleName(currentUser.style) }}）</div>
+      <h1>学生实习精准信息管理系统</h1>
+      <div class="who">当前用户：{{ currentUser.username || '-' }}（{{ roleName(currentUser.style) }}）</div>
     </div>
     <div class="menu">
       <button @click="go('/students.html')">{{ Number(currentUser.style) === 1 ? '企业列表' : '学生列表' }}</button>

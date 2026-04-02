@@ -15,7 +15,7 @@ createApp({
       loading: false,
       error: '',
       currentUser: {
-        name: '',
+        username: '',
         style: ''
       },
       scores: [],
@@ -40,7 +40,7 @@ createApp({
   },
   mounted() {
     if (!ensureAuthed()) return;
-    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.username = localStorage.getItem('username') || localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
     this.loadPage();
   },

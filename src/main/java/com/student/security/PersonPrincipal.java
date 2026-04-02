@@ -60,7 +60,7 @@ public class PersonPrincipal implements UserDetails {
 
     @Override
     public String getUsername() {
-        return person.getName();
+        return person.getUsername();
     }
 
     @Override

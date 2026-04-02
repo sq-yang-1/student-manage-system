@@ -21,8 +21,8 @@ public class PersonService extends ServiceImpl<PersonMapper, Person> {
         this.stuInfoService = stuInfoService;
     }
 
-    public boolean existsByName(String name) {
-        return this.exists(new LambdaQueryWrapper<Person>().eq(Person::getName, name));
+    public boolean existsByUsername(String username) {
+        return this.exists(new LambdaQueryWrapper<Person>().eq(Person::getUsername, username));
     }
 
     // 在PersonService.java中添加
@@ -67,10 +67,10 @@ public class PersonService extends ServiceImpl<PersonMapper, Person> {
         if (!StringUtils.hasText(keyword)) {
             return true;
         }
-        String name = user.getName() == null ? "" : user.getName().toLowerCase();
+        String username = user.getUsername() == null ? "" : user.getUsername().toLowerCase();
         String mail = user.getMail() == null ? "" : user.getMail().toLowerCase();
         String personId = user.getPersonId() == null ? "" : String.valueOf(user.getPersonId());
-        return name.contains(keyword) || mail.contains(keyword) || personId.contains(keyword);
+        return username.contains(keyword) || mail.contains(keyword) || personId.contains(keyword);
     }
 
     private boolean matchStudentNo(Person user, String studentNo) {

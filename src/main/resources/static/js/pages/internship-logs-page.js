@@ -27,7 +27,7 @@ createApp({
       loading: false,
       error: '',
       currentUser: {
-        name: '',
+        username: '',
         style: ''
       },
       form: createEmptyForm(),
@@ -55,7 +55,7 @@ createApp({
   },
   mounted() {
     if (!ensureAuthed()) return;
-    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.username = localStorage.getItem('username') || localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
     this.form.logDate = new Date().toISOString().slice(0, 10);
     this.loadPage();

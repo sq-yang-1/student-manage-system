@@ -104,7 +104,7 @@ public class ProfileController {
 
         return new ProfileResponse(
                 p.getPersonId(),
-                p.getName(),
+                p.getUsername(),
                 p.getMail(),
                 p.getStyle(),
                 stuInfo,

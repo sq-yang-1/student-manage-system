@@ -126,7 +126,7 @@ public class OperationAuditAdminController {
             nameMap = Map.of();
         } else {
             nameMap = personService.listByIds(operatorIds).stream()
-                    .collect(Collectors.toMap(Person::getPersonId, Person::getName, (a, b) -> a));
+                    .collect(Collectors.toMap(Person::getPersonId, Person::getUsername, (a, b) -> a));
         }
 
         List<OperationAuditResponse> records = paged.stream()

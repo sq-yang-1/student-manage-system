@@ -43,7 +43,7 @@ public class StudentController {
         public static StudentInfoResponse from(Person person, StuInfo stuInfo) {
             return new StudentInfoResponse(
                     person.getPersonId(),
-                    person.getName(),
+                    person.getUsername(),
                     stuInfo != null ? stuInfo.getName() : null,
                     stuInfo != null ? stuInfo.getSex() : null,
                     stuInfo != null ? stuInfo.getNo() : null,

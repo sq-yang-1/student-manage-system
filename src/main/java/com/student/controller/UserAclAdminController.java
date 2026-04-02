@@ -145,7 +145,7 @@ public class UserAclAdminController {
 
         return new UserAclResponse(
                 personId,
-                person.getName(),
+                person.getUsername(),
                 person.getStyle(),
                 activeRole,
                 roles,

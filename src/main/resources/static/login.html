@@ -19,9 +19,9 @@
 <body>
 <div id="app" class="card" v-cloak>
     <h1>{{ mode === 'login' ? '系统登录' : (mode === 'register' ? '用户注册' : '找回密码') }}</h1>
-    <p class="sub" v-if="mode === 'login'">使用 <code>Person.Name</code> 作为用户名、<code>Person.Password</code> 作为密码。</p>
+    <p class="sub" v-if="mode === 'login'">请输入账号用户名和登录密码。</p>
     <p class="sub" v-else-if="mode === 'register'">
-        请选择注册类型：学生注册会写入 <code>Person</code> + <code>StuInfo</code>；企业注册会写入 <code>Person</code> + <code>Unit</code>。
+        请选择注册类型，注册成功后可直接使用账号用户名和密码登录。
     </p>
     <p class="sub" v-else>
         使用用户名、已绑定邮箱和验证码重置密码，不依赖外部邮件服务。
@@ -62,10 +62,10 @@
             <option value="company">企业用户</option>
         </select>
 
-        <label>账号用户名（Person.Name）</label>
+        <label>账号用户名</label>
         <input v-model.trim="reg.username" autocomplete="username" placeholder="用于登录，<=11字符" />
 
-        <label>账号密码（会自动 BCrypt）</label>
+        <label>账号密码（系统会自动加密存储）</label>
         <input v-model="reg.password" type="password" autocomplete="new-password" placeholder="6~32字符" />
 
         <label>邮箱（可选）</label>
@@ -73,31 +73,31 @@
 
         <!-- 学生注册 -->
         <div v-if="regType==='student'">
-            <label>姓名（StuInfo.Name）</label>
+            <label>姓名</label>
             <input v-model.trim="reg.name" placeholder="请输入姓名" />
 
-            <label>性别（StuInfo.Sex，可选）</label>
+            <label>性别（可选）</label>
             <input v-model.trim="reg.sex" placeholder="例如：男 / 女" />
 
-            <label>学号（StuInfo.No）</label>
+            <label>学号</label>
             <input v-model.trim="reg.no" placeholder="请输入学号" />
 
-            <label>班级（StuInfo.Class，可选）</label>
+            <label>班级（可选）</label>
             <input v-model.trim="reg.className" placeholder="例如：软件1班" />
 
-            <label>年级（StuInfo.Grade，可选）</label>
+            <label>年级（可选）</label>
             <input v-model.trim="reg.grade" placeholder="例如：2023" />
 
-            <label>学院（StuInfo.Col，可选）</label>
+            <label>学院（可选）</label>
             <input v-model.trim="reg.col" placeholder="例如：计算机学院" />
 
-            <label>教师（StuInfo.Teacher，可选）</label>
+            <label>指导教师（可选）</label>
             <input v-model.trim="reg.teacher" placeholder="例如：李老师" />
         </div>
 
         <!-- 企业注册 -->
         <div v-else>
-            <label>单位名称（Unit.UnitName）</label>
+            <label>单位名称</label>
             <input v-model.trim="company.unitName" placeholder="请输入单位名称" />
 
             <label>单位类型（可选）</label>

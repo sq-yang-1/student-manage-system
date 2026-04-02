@@ -121,7 +121,7 @@ class Week1HardeningIntegrationTests {
     void forgot_password_success_updates_password() throws Exception {
         Person p = new Person();
         p.setPersonId(101);
-        p.setName("alice");
+        p.setUsername("alice");
         p.setMail("alice@example.com");
         p.setPassword("old");
         when(personService.getOne(any())).thenReturn(p);
@@ -314,10 +314,10 @@ class Week1HardeningIntegrationTests {
 
         Person p101 = new Person();
         p101.setPersonId(101);
-        p101.setName("stu101");
+        p101.setUsername("stu101");
         Person p102 = new Person();
         p102.setPersonId(102);
-        p102.setName("stu102");
+        p102.setUsername("stu102");
         when(personService.getById(101)).thenReturn(p101);
         when(personService.getById(102)).thenReturn(p102);
 
@@ -444,10 +444,10 @@ class Week1HardeningIntegrationTests {
 
         Person p1 = new Person();
         p1.setPersonId(101);
-        p1.setName("stu101");
+        p1.setUsername("stu101");
         Person p2 = new Person();
         p2.setPersonId(102);
-        p2.setName("stu102");
+        p2.setUsername("stu102");
         when(personService.getById(101)).thenReturn(p1);
         when(personService.getById(102)).thenReturn(p2);
 
@@ -632,7 +632,7 @@ class Week1HardeningIntegrationTests {
 
         Person operator = new Person();
         operator.setPersonId(300);
-        operator.setName("company300");
+        operator.setUsername("company300");
         when(personService.getById(300)).thenReturn(operator);
 
         mockMvc.perform(get("/api/v1/deliveries/1/status-history")
@@ -764,7 +764,7 @@ class Week1HardeningIntegrationTests {
 
         Person operator = new Person();
         operator.setPersonId(1);
-        operator.setName("admin1");
+        operator.setUsername("admin1");
         when(personService.listByIds(any())).thenReturn(List.of(operator));
 
         mockMvc.perform(get("/api/v1/admin/audits")
@@ -812,10 +812,10 @@ class Week1HardeningIntegrationTests {
     void student_list_supports_pagination_headers() throws Exception {
         Person s1 = new Person();
         s1.setPersonId(101);
-        s1.setName("stu101");
+        s1.setUsername("stu101");
         Person s2 = new Person();
         s2.setPersonId(102);
-        s2.setName("stu102");
+        s2.setUsername("stu102");
         when(personService.listByStyle(PersonStyle.STUDENT)).thenReturn(List.of(s1, s2));
 
         mockMvc.perform(get("/api/v1/students")
@@ -1013,7 +1013,7 @@ class Week1HardeningIntegrationTests {
     void internship_log_create_success() throws Exception {
         Person student = new Person();
         student.setPersonId(101);
-        student.setName("stu101");
+        student.setUsername("stu101");
         when(personService.getById(101)).thenReturn(student);
         Unit relatedUnit = unit(10, 300);
         when(accessGuardService.requireUnit(eq(10), any())).thenReturn(relatedUnit);
@@ -1063,7 +1063,7 @@ class Week1HardeningIntegrationTests {
 
         Person student = new Person();
         student.setPersonId(101);
-        student.setName("stu101");
+        student.setUsername("stu101");
         when(personService.getById(101)).thenReturn(student);
         when(unitService.getById(10)).thenReturn(owned);
 
@@ -1138,7 +1138,7 @@ class Week1HardeningIntegrationTests {
         Person p = new Person();
         p.setPersonId(personId);
         p.setStyle(style);
-        p.setName("u" + personId);
+        p.setUsername("u" + personId);
         p.setPassword("pwd");
         PersonPrincipal principal = new PersonPrincipal(p);
         Authentication authentication = new UsernamePasswordAuthenticationToken(

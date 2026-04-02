@@ -57,7 +57,7 @@ public class PersonAdminController {
     public record CreateUserRequest(
             @NotBlank(message = "用户名不能为空")
             @Size(max = 11, message = "用户名长度不能超过11")
-            String name,
+            String username,
 
             @NotBlank(message = "密码不能为空")
             @Size(min = 6, max = 32, message = "密码长度需在6~32之间")
@@ -77,7 +77,7 @@ public class PersonAdminController {
 
     public record UserResponse(
             Integer personId,
-            String name,
+            String username,
             String mail,
             Integer style,
             String studentNo,
@@ -86,7 +86,7 @@ public class PersonAdminController {
         public static UserResponse from(Person p, StuInfo stuInfo, List<Integer> roles) {
             return new UserResponse(
                     p.getPersonId(),
-                    p.getName(),
+                    p.getUsername(),
                     p.getMail(),
                     p.getStyle(),
                     stuInfo == null ? null : stuInfo.getNo(),
@@ -98,7 +98,7 @@ public class PersonAdminController {
     public record UpdateUserRequest(
             @NotBlank(message = "用户名不能为空")
             @Size(max = 11, message = "用户名长度不能超过11")
-            String name,
+            String username,
 
             @Email(message = "邮箱格式不正确")
             @Size(max = 32, message = "邮箱长度不能超过32")
@@ -179,12 +179,12 @@ public class PersonAdminController {
         if (req.style() != null && req.style() == PersonStyle.COMPANY) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "企业账号请通过企业注册流程创建，以便同步绑定单位信息");
         }
-        if (personService.existsByName(req.name())) {
+        if (personService.existsByUsername(req.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "用户名已存在");
         }
 
         Person p = new Person();
-        p.setName(req.name());
+        p.setUsername(req.username());
         p.setPassword(passwordEncoder.encode(req.password()));
         p.setMail(req.mail());
         p.setStyle(req.style() == null ? PersonStyle.STUDENT : req.style());
@@ -193,7 +193,7 @@ public class PersonAdminController {
         personService.save(p);
         roleAssignmentService.replaceAssignments(p.getPersonId(), p.getStyle(), req.extraRoles());
         if (p.getStyle() != null && p.getStyle() == PersonStyle.STUDENT) {
-            getJobInfoService.ensureStudentProfile(p.getPersonId(), p.getName(), p.getMail(), null);
+            getJobInfoService.ensureStudentProfile(p.getPersonId(), p.getUsername(), p.getMail(), null);
         }
         operationAuditService.record(
                 principal.getPerson().getPersonId(),
@@ -222,7 +222,7 @@ public class PersonAdminController {
         if (existing == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在");
         }
-        if (!existing.getName().equals(req.name()) && personService.existsByName(req.name())) {
+        if (!existing.getUsername().equals(req.username()) && personService.existsByUsername(req.username())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "用户名已存在");
         }
 
@@ -236,7 +236,7 @@ public class PersonAdminController {
             }
         }
 
-        existing.setName(req.name());
+        existing.setUsername(req.username());
         existing.setMail(req.mail());
         existing.setStyle(newStyle);
         roleAssignmentService.normalizeRequestedRoles(existing.getStyle(), req.extraRoles());
@@ -247,7 +247,7 @@ public class PersonAdminController {
         roleAssignmentService.replaceAssignments(existing.getPersonId(), existing.getStyle(), req.extraRoles());
 
         if (existing.getStyle() != null && existing.getStyle() == PersonStyle.STUDENT) {
-            getJobInfoService.ensureStudentProfile(existing.getPersonId(), existing.getName(), existing.getMail(), null);
+            getJobInfoService.ensureStudentProfile(existing.getPersonId(), existing.getUsername(), existing.getMail(), null);
         }
 
         operationAuditService.record(

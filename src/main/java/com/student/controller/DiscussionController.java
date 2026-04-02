@@ -437,7 +437,7 @@ public class DiscussionController {
         return new TopicResponse(
                 topic.getTopicId(),
                 topic.getAuthorPersonId(),
-                author == null ? null : author.getName(),
+                author == null ? null : author.getUsername(),
                 topic.getAuthorStyle(),
                 topic.getTitle(),
                 topic.getContent(),
@@ -458,7 +458,7 @@ public class DiscussionController {
                 reply.getReplyId(),
                 topic.getTopicId(),
                 reply.getAuthorPersonId(),
-                author == null ? null : author.getName(),
+                author == null ? null : author.getUsername(),
                 reply.getAuthorStyle(),
                 reply.getContent(),
                 viewerId.equals(reply.getAuthorPersonId()) || isAdmin(viewerStyle),
@@ -473,7 +473,7 @@ public class DiscussionController {
             return true;
         }
         Person author = personService.getById(topic.getAuthorPersonId());
-        String authorName = author == null || author.getName() == null ? "" : author.getName().toLowerCase(Locale.ROOT);
+        String authorName = author == null || author.getUsername() == null ? "" : author.getUsername().toLowerCase(Locale.ROOT);
         String title = topic.getTitle() == null ? "" : topic.getTitle().toLowerCase(Locale.ROOT);
         String content = topic.getContent() == null ? "" : topic.getContent().toLowerCase(Locale.ROOT);
         return title.contains(keyword) || content.contains(keyword) || authorName.contains(keyword);
@@ -530,7 +530,7 @@ public class DiscussionController {
         List<Integer> matched = new ArrayList<>();
         if (StringUtils.hasText(mentorName)) {
             for (Person person : people) {
-                if (mentorName.trim().equalsIgnoreCase(person.getName())) {
+                if (mentorName.trim().equalsIgnoreCase(person.getUsername())) {
                     matched.add(person.getPersonId());
                 }
             }

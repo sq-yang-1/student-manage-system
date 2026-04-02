@@ -256,7 +256,7 @@ public class InternshipLogController {
         return new InternshipLogResponse(
                 log.getLogId(),
                 log.getStudentId(),
-                student == null ? null : student.getName(),
+                student == null ? null : student.getUsername(),
                 log.getUnitId(),
                 unit == null ? null : unit.getUnitName(),
                 log.getLogDate(),

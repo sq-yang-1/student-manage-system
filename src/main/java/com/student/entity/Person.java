@@ -14,7 +14,7 @@ public class Person {
     private Integer personId;
 
     @TableField("Name")
-    private String name;
+    private String username;
 
     @TableField("Password")
     private String password;
@@ -36,12 +36,12 @@ public class Person {
         this.personId = personId;
     }
 
-    public String getName() {
-        return name;
+    public String getUsername() {
+        return username;
     }
 
-    public void setName(String name) {
-        this.name = name;
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     public String getPassword() {

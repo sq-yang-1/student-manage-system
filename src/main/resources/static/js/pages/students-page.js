@@ -22,7 +22,7 @@ createApp({
       loading: false,
       error: '',
       currentUser: {
-        name: '',
+        username: '',
         style: ''
       },
       students: [],
@@ -63,7 +63,7 @@ createApp({
   },
   mounted() {
     if (!ensureAuthed()) return;
-    this.currentUser.name = localStorage.getItem('name') || '';
+    this.currentUser.username = localStorage.getItem('username') || localStorage.getItem('name') || '';
     this.currentUser.style = localStorage.getItem('style') || '';
     const sp = new URLSearchParams(window.location.search || '');
     this.pendingUnitId = Number(sp.get('unitId') || 0) || null;
